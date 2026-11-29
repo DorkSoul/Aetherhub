@@ -323,7 +323,8 @@ export default function RulesGame() {
   /** where the player left each permanent, kept across undo / replay (which rebuild the game and so forget `placed`) */
   const memory = useRef<Remembered>(new Map());
   /** the game log, built from the events as the frames are shown */
-  const logLines = useRef<{ text: string; at: number }[]>([]);
+  const logLines = useRef<{ id: number; text: string; at: number }[]>([]);
+  const logSeq = useRef(0);
   /** names of cards the log saw once that are hidden again (a one-shot scheme back at the bottom of its deck) */
   const knownCards = useRef({ known: new Map<number, string>(), owners: new Map<number, number>() });
   // Card / hand size per seat: only how this screen draws the table.
@@ -485,7 +486,7 @@ export default function RulesGame() {
         if (e.t === 'Notice' && e.player === stateRef.current?.seat) useApp.getState().toast(e.text);
       }
       const now = Date.now();
-      logLines.current.push(...describeFrame(next.events, next.view, shownRef.current?.view ?? null, { names: names(), ...knownCards.current }).map((text) => ({ text, at: now })));
+      logLines.current.push(...describeFrame(next.events, next.view, shownRef.current?.view ?? null, { names: names(), ...knownCards.current }).map((text) => ({ id: logSeq.current++, text, at: now })));
       if (logLines.current.length > 1000) logLines.current.splice(0, logLines.current.length - 1000);
       const prev = shownRef.current;
       shownRef.current = next;

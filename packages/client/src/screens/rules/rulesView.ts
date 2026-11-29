@@ -620,6 +620,7 @@ export function frameDelay(prev: RView | null, next: RView): number {
   return 140;
 }
 
-export function logViews(lines: { text: string; at: number }[]): LogView[] {
-  return [...lines].reverse().map((l, i) => ({ id: i, at: l.at, actor: null, actorName: '', kind: 'act', text: l.text, priv: false }));
+/** The rules game's log lines, oldest first, as the table's log entries. */
+export function logViews(lines: { id: number; text: string; at: number }[]): LogView[] {
+  return lines.map((l) => ({ id: l.id, at: l.at, actor: null, actorName: '', kind: 'act', text: l.text, priv: false }));
 }

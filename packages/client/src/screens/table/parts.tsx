@@ -292,7 +292,7 @@ export function LogList({ log, filter, seats }: { log: LogView[]; filter: 'all' 
   const list = log.filter((l) => filter === 'all' || (filter === 'chat' ? l.kind === 'chat' : l.kind !== 'chat')).slice(-300);
   useEffect(() => {
     end.current?.scrollIntoView({ block: 'end' });
-  }, [list.length]);
+  }, [list.length, list[list.length - 1]?.id]);
   return (
     <div className="lg" style={{ flexGrow: 1, overflowY: 'auto', padding: '4px 12px', minHeight: 0 }}>
       {list.map((l) => {
