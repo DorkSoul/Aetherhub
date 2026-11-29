@@ -174,6 +174,14 @@ describe('sorting a battlefield', () => {
     expect(view.cards[top].stacked).toBe(3);
     expect(bf.filter((i) => view.cards[i].stacked).length).toBe(1);
   });
+
+  it('splits the count of a tight pile into its untapped and tapped cards', () => {
+    const cards = [1, 2, 3, 4, 5, 6].map((id) => ({ ...bear(id, 'Goblin'), tapped: id <= 2 }));
+    const { view } = toGameView(snapOf(cards), {}, ['A', 'B'], 0, 'g', undefined, new Map(), new Map());
+    markTightPiles(view, [{ ids: [1, 2, 3, 4, 5, 6], mode: 'tight' }]);
+    const counted = view.seats[0].zones.battlefield.filter((i) => view.cards[i].stacked).map((i) => [view.cards[i].tapped, view.cards[i].stacked]);
+    expect(counted.sort()).toEqual([[false, 4], [true, 2]]);
+  });
 });
 
 describe('Rooms', () => {

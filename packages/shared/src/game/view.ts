@@ -8,7 +8,8 @@ export type Viewer = number | 'spectator';
 
 export interface CardView extends CardInst {
   hidden?: boolean;
-  /** The top card of a pile whose cards lie exactly on top of each other: how many cards the pile holds (display only). */
+  /** The top card of a pile whose cards lie exactly on top of each other: how many cards the pile holds; with tapped and
+   *  untapped cards in it, the top card of each kind holds how many of that kind there are (display only). */
   stacked?: number;
 }
 

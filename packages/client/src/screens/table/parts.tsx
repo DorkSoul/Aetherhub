@@ -30,8 +30,9 @@ export interface TCardProps {
   onTurn?: () => void;
 }
 
-/** Effect / counter / P/T / pile overlays in a 90×126 box scaled to the card. */
-export function Overlays({ c, def, w, onBf }: { c: CardView; def?: CardDef; w: number; onBf: boolean }) {
+/** Effect / counter / P/T / pile overlays in a 90×126 box scaled to the card. `drawnTapped`: the card itself is drawn
+ *  turned sideways when tapped (on the table, not in a preview). */
+export function Overlays({ c, def, w, onBf, drawnTapped }: { c: CardView; def?: CardDef; w: number; onBf: boolean; drawnTapped?: boolean }) {
   const effs = c.effects.map((e) => e.k + (e.eot ? ' · EOT' : ''));
   if (c.noUntap) effs.push("Doesn't untap");
   if (c.token && def && !def.isToken) effs.push('Copy');
@@ -72,7 +73,25 @@ export function Overlays({ c, def, w, onBf }: { c: CardView; def?: CardDef; w: n
           {pt.txt}
         </div>
       )}
-      {(c.pile > 1 || (c.stacked ?? 0) > 1) && <div style={{ position: 'absolute', right: 3, top: 3, fontSize: 11, fontWeight: 700, padding: '2px 6px', borderRadius: 9, background: 'var(--acc)', color: 'var(--acc-ink)', boxShadow: '0 1px 3px rgba(0,0,0,.6)' }}>×{c.pile > 1 ? c.pile : c.stacked}</div>}
+      {(c.pile > 1 || (c.stacked ?? 0) > 0) && (
+        <div
+          style={{
+            position: 'absolute',
+            fontWeight: 700,
+            borderRadius: 9,
+            background: 'var(--acc)',
+            color: 'var(--acc-ink)',
+            boxShadow: '0 1px 3px rgba(0,0,0,.6)',
+            // the count of the tapped cards in a pile sits at the name corner, which peeks out past the untapped cards,
+            // turned back to read upright
+            ...(c.pile <= 1 && c.tapped && drawnTapped
+              ? { left: 3, top: 2, fontSize: 9, padding: '1px 3px', transformOrigin: '0 0', transform: 'rotate(-90deg) translateX(-100%)' }
+              : { right: 3, top: 3, fontSize: 11, padding: '2px 6px' }),
+          }}
+        >
+          ×{c.pile > 1 ? c.pile : c.stacked}
+        </div>
+      )}
       {onBf && c.faceDown && <div style={{ position: 'absolute', right: 3, bottom: 3, fontSize: 10, fontWeight: 600, background: '#15130f', color: '#ebe8e2', borderRadius: 4, padding: '1px 4px' }}>2/2</div>}
     </div>
   );
@@ -139,7 +158,7 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
       ) : (
         <img src={p.sleeve ? imgUrl(p.sleeve) || CARD_BACK : CARD_BACK} alt="" draggable={false} style={{ width: '100%', height: '100%', display: 'block', objectFit: 'cover', borderRadius: rad }} />
       )}
-      <Overlays c={c} def={def} w={rect.w} onBf={p.onBf} />
+      <Overlays c={c} def={def} w={rect.w} onBf={p.onBf} drawnTapped={p.onBf} />
       {p.foreignColor && <div title="Owned by another player" style={{ position: 'absolute', left: 4, top: 4, width: 10, height: 10, borderRadius: 5, background: p.foreignColor, boxShadow: '0 0 0 2px #121317' }} />}
       {p.showFace && def && p.onTurn && rect.w >= 40 && <TurnButton def={def} onTurn={p.onTurn} size={Math.round(Math.max(14, Math.min(26, rect.w * 0.2)))} />}
       {p.peek && !look && rect.w > 60 && <div style={{ position: 'absolute', left: 3, top: 3, fontSize: 9, background: 'rgba(21,19,15,.85)', color: 'var(--acc-tx)', borderRadius: 4, padding: '1px 4px' }}>hover to peek</div>}

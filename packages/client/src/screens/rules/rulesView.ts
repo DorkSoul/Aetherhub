@@ -240,15 +240,21 @@ export function layoutBoard(all: RCard[], seatCount: number, groups: Pile[], cur
   return { pos, piles };
 }
 
-/** Puts the count on the top card of every tight pile (the one drawn last on its battlefield). Display only. */
+/** Puts the count on the top card of every tight pile (the one drawn last on its battlefield). A pile with tapped and
+ *  untapped cards gets two counts: the untapped ones on the top untapped card, the tapped ones on the top tapped card.
+ *  Display only. */
 export function markTightPiles(view: GameView, piles: Pile[]): void {
   for (const p of piles) {
     const iids = p.ids.map(String).filter((iid) => view.cards[iid]);
     if (iids.length < 2 || !pileTight(p, iids.length)) continue;
     for (const s of view.seats) {
       const bf = s.zones.battlefield;
-      const top = iids.filter((iid) => bf.includes(iid)).sort((a, b) => bf.indexOf(b) - bf.indexOf(a))[0];
-      if (top) view.cards[top].stacked = iids.filter((iid) => bf.includes(iid)).length;
+      const here = iids.filter((iid) => bf.includes(iid)).sort((a, b) => bf.indexOf(b) - bf.indexOf(a));
+      if (here.length < 2) continue;
+      for (const tapped of [false, true]) {
+        const part = here.filter((iid) => !!view.cards[iid].tapped === tapped);
+        if (part.length) view.cards[part[0]].stacked = part.length;
+      }
     }
   }
 }

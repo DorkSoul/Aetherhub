@@ -169,6 +169,15 @@ test('Auras and Curses on an opponent sit on their side, the hand keeps its orde
   await expect.poll(spread).toBeLessThan(2);
   await p.screenshot({ path: test.info().outputPath('treasures-stacked.png') });
 
+  // with one of them tapped the count splits: the untapped ones on the top card, the tapped one at its own name corner
+  await api(p, 'POST', `api/rules/games/${id}/break`, { on: true });
+  await edit({ t: 'Tap', card: treasures[0].id, tapped: true });
+  const counts = p.locator(`[data-seat="${me}"] [data-bf]`).getByText(/^×\d+$/);
+  await expect.poll(async () => (await counts.allTextContents()).sort()).toEqual([`×${n - 1}`, '×1'].sort());
+  await p.screenshot({ path: test.info().outputPath('treasures-stacked-tapped.png') });
+  await edit({ t: 'Tap', card: treasures[0].id, tapped: false });
+  await api(p, 'POST', `api/rules/games/${id}/break`, { on: false });
+
   // the admin Server page lists the game and shows the server log
   await p.goto(srv.url + 'settings/server');
   await expect(p.getByRole('heading', { name: 'Running games' })).toBeVisible({ timeout: 20_000 });
