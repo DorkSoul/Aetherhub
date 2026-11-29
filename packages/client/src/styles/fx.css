@@ -1,0 +1,80 @@
+/* Depth and motion. Everything under `.fx3d` belongs to the 3D table (the "3D table" setting); the rest applies everywhere. */
+
+/* ------------------------------------------------------------------ table cards */
+
+/* The card inside its box on the table: carries the shadow and the selection ring. */
+.tc3 {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  isolation: isolate;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+}
+.tc3.sel {
+  box-shadow: 0 0 0 2px var(--acc), 0 0 14px rgba(var(--acc-rgb), 0.5);
+}
+.tc3.mull {
+  box-shadow: 0 0 0 3px #e0a84f, 0 0 14px rgba(224, 168, 79, 0.5);
+}
+
+/* 3D view: a card has an edge and a soft shadow on the table, and comes up to meet the pointer. */
+.fx3d .tc3 {
+  --edge: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 3px 4px rgba(0, 0, 0, 0.5), 0 9px 16px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--edge);
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.22s ease;
+}
+.fx3d .tc3.sel {
+  box-shadow: 0 0 0 2px var(--acc), 0 0 18px rgba(var(--acc-rgb), 0.6), var(--edge);
+}
+.fx3d .tc3.mull {
+  box-shadow: 0 0 0 3px #e0a84f, 0 0 18px rgba(224, 168, 79, 0.6), var(--edge);
+}
+/* the light that slides over a card under the pointer */
+.fx3d .tc3::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+  background: radial-gradient(circle at var(--gx, 50%) var(--gy, 0%), rgba(255, 255, 255, 0.2), rgba(255, 255, 255, 0.05) 30%, transparent 52%);
+  z-index: 3;
+}
+@media (hover: hover) {
+  .fx3d [data-lift]:hover > .tc3 {
+    --lifted: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 14px 14px rgba(0, 0, 0, 0.45), 0 30px 40px rgba(0, 0, 0, 0.4);
+    transform: perspective(620px) translateY(var(--rise, 0)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--lift, 1.1));
+    box-shadow: var(--lifted);
+  }
+  .fx3d [data-lift]:hover > .tc3.sel {
+    box-shadow: 0 0 0 2px var(--acc), 0 0 22px rgba(var(--acc-rgb), 0.65), var(--lifted);
+  }
+  .fx3d [data-lift]:hover > .tc3.mull {
+    box-shadow: 0 0 0 3px #e0a84f, 0 0 22px rgba(224, 168, 79, 0.65), var(--lifted);
+  }
+  .fx3d [data-lift]:hover > .tc3::after {
+    opacity: 1;
+  }
+  /* a hand card rises out of the hand, above its neighbours */
+  .fx3d [data-lift='hand']:hover,
+  .fx3d [data-lift='handTop']:hover {
+    z-index: 290 !important;
+  }
+  .fx3d [data-lift='hand'] > .tc3 {
+    --rise: -13%;
+    --lift: 1.1;
+  }
+  .fx3d [data-lift='handTop'] > .tc3 {
+    --rise: 13%;
+    --lift: 1.1;
+  }
+}
+/* nothing lifts while a card is being dragged over the table */
+.fx3d.dragging [data-lift]:hover > .tc3 {
+  transform: none;
+  box-shadow: var(--edge);
+}
+.fx3d.dragging [data-lift]:hover > .tc3::after {
+  opacity: 0;
+}

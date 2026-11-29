@@ -13,6 +13,8 @@ import { bfCardRect, computeGeo, dropFrac, freeWorld, handRects, hitTest, pzOf, 
 import { battlefieldMenu, cardLabel, cardMenu, diceMenu, handMenu, hostMenu, libraryMenu, playerMenu, turnedKey } from './menus';
 import { TableModals } from './modals';
 import { isPanKey, useCamera } from './camera';
+import { makeTilt, unproject } from './tilt';
+import { DragGhost, useCardLean } from './fx';
 import { markDragged, useCardFlights } from './flights';
 import { ManaPoolBox } from '../rules/mana';
 import { ChatInput, dungeonLabel, LifeBox, LiveOverlays, LogFilters, LogList, Overlays, PhaseStrip, Pile, pileThumb, seatTint, TCard } from './parts';
@@ -91,9 +93,25 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
     areaRef.current = el;
     setAreaEl(el);
   }, []);
+  // Phone-sized screens: compact top bar, no side panel, one opponent at a time, tap a card to see it.
+  const compact = useCompact();
+  // The 3D table: the play area is drawn on a plane that leans away from the viewer (not on phones, where every pixel counts).
+  const tilt = useMemo(() => (prefs.table3d && !compact ? makeTilt(size) : null), [prefs.table3d, compact, size.w, size.h]);
+  const tiltRef = useRef(tilt);
+  tiltRef.current = tilt;
+  /** The surface the table is laid out on: the play area itself, or the (taller) leaning plane. */
+  const plane = useMemo(() => (tilt ? { w: tilt.w, h: tilt.planeH } : size), [tilt, size]);
+  /** Pointer position → a point on that surface. */
+  const toSurface = useCallback((e: { clientX: number; clientY: number }) => {
+    const r = areaRef.current!.getBoundingClientRect();
+    const x = e.clientX - r.left;
+    const y = e.clientY - r.top;
+    return tiltRef.current ? unproject(tiltRef.current, x, y) : { x, y };
+  }, []);
   // The Free view's table is a fixed size for the number of seats (not tied to the window or to the Grid / Tab layout); you zoom and pan around it.
-  const world = useMemo(() => (free ? freeWorld(v?.seats.length ?? 2) : size), [free, v?.seats.length, size]);
-  const camera = useCamera(free, areaEl, size, world);
+  const world = useMemo(() => (free ? freeWorld(v?.seats.length ?? 2) : plane), [free, v?.seats.length, plane]);
+  const camera = useCamera(free, areaEl, plane, world, toSurface);
+  useCardLean(areaEl, prefs.table3d && !reducedMotion);
   const camRef = camera.camRef;
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -106,8 +124,6 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   const spaceDown = useRef(false);
   const pan = useRef<{ seat: number; sx: number; sy: number; ox: number; oy: number } | null>(null);
   const longPress = useRef<number | null>(null);
-  // Phone-sized screens: compact top bar, no side panel, one opponent at a time, tap a card to see it.
-  const compact = useCompact();
   /** The last press on a card was a touch: no hover preview (it would stick), a tap opens the card sheet instead. */
   const touchPress = useRef(false);
   const [peek, setPeek] = useState<{ iid: string; at: number } | null>(null);
@@ -212,11 +228,11 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   }, [peek, places]);
 
   // ------------------------------------------------------------------ helpers
-  // Screen → table coordinates (undoes the Free view's camera).
+  // Screen → table coordinates (undoes the 3D tilt and the Free view's camera).
   const pt = useCallback((e: { clientX: number; clientY: number }) => {
-    const r = areaRef.current!.getBoundingClientRect();
+    const p = toSurface(e);
     const c = camRef.current;
-    return { x: (e.clientX - r.left - c.x) / c.k, y: (e.clientY - r.top - c.y) / c.k };
+    return { x: (p.x - c.x) / c.k, y: (p.y - c.y) / c.k };
   }, []);
 
   /** Text under a card preview. Effects, counters and changed P/T are drawn on the preview itself (live); the text keeps the rest. */
@@ -1045,18 +1061,23 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       {/* Table area */}
       <div
         ref={setArea}
+        className={prefs.table3d ? (drag?.moved ? 'fx3d dragging' : 'fx3d') : undefined}
         style={{
           position: 'absolute',
           left: 0,
           top: TOPBAR,
           right: panelWidth,
           bottom: 0,
-          overflow: free ? 'hidden' : undefined,
+          overflow: free || tilt ? 'hidden' : undefined,
           // Free view: past the table's edges is plain border.
           background: free ? (prefs.theme === 'light' ? '#fff' : '#000') : undefined,
           cursor: camera.panning ? 'grabbing' : undefined,
+          perspective: tilt ? tilt.persp : undefined,
+          perspectiveOrigin: '50% 0%',
         }}
       >
+        {/* The surface the table lies on: hinged on the bottom edge and leaning back in the 3D view, the play area itself otherwise. */}
+        <div data-table-plane={tilt ? '3d' : 'flat'} style={{ position: 'absolute', left: 0, top: size.h - plane.h, width: plane.w, height: plane.h, transformOrigin: '50% 100%', transform: tilt ? `rotateX(${tilt.deg}deg)` : undefined }}>
         {/* The table "world": transformed by the camera in the Free view, identity otherwise. */}
         <div
           style={{
@@ -1165,6 +1186,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                         foreignColor={pl.c.owner !== s ? v.seats[pl.c.owner]?.color : null}
                         peek={pl.c.faceDown && !!def}
                         onBf
+                        lift="bf"
                         turned={!!turned[turnedKey(pl.c)]}
                         onTurn={() => turnCard(pl)}
                         transition={!prefs.reduceMotion}
@@ -1215,7 +1237,8 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                         foreignColor={pl.c.owner !== s && def ? v.seats[pl.c.owner]?.color : null}
                         peek={false}
                         onBf={false}
-                        transition={false}
+                        lift={def ? (A.top ? 'handTop' : 'hand') : undefined}
+                        transition={!prefs.reduceMotion}
                         mulliganPick={!!mullBottom?.includes(pl.c.iid)}
                         turned={!!turned[pl.c.iid]}
                         onTurn={() => turnCard(pl)}
@@ -1437,10 +1460,10 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
 
         {/* drag ghost */}
         {ghost && (
-          <div style={{ position: 'absolute', left: ghost.r.x, top: ghost.r.y, width: ghost.r.w, height: ghost.r.h, zIndex: 650, pointerEvents: 'none', borderRadius: 6, boxShadow: '0 14px 30px rgba(0,0,0,.6)', transform: ghost.rot ? `rotate(${ghost.rot}deg)` : undefined, transition: 'width .08s, height .08s' }}>
+          <DragGhost r={ghost.r} rot={ghost.rot} spring={prefs.table3d && !reducedMotion}>
             <CardImage def={ghost.face ? ghost.def : undefined} back={!ghost.face} sleeve={ghost.sleeve} style={{ width: '100%', height: '100%', borderRadius: 6 }} />
             {dragIds.length > 1 && <div style={{ position: 'absolute', right: -8, top: -8, fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 9, background: 'var(--acc)', color: 'var(--acc-ink)' }}>+{dragIds.length - 1}</div>}
-          </div>
+          </DragGhost>
         )}
 
         {/* arrows */}
@@ -1530,6 +1553,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
           })()}
           {arrowDraft && <line x1={arrowDraft.x1} y1={arrowDraft.y1} x2={arrowDraft.x2} y2={arrowDraft.y2} stroke="var(--acc)" strokeWidth={3} strokeDasharray="7 6" strokeLinecap="round" />}
         </svg>
+        </div>
         </div>
 
         {free && (

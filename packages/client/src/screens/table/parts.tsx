@@ -28,6 +28,9 @@ export interface TCardProps {
   /** Local "show the other side" toggle (hand cards, meld pieces, cards you can't act on). */
   turned?: boolean;
   onTurn?: () => void;
+  /** How the card answers the pointer in the 3D view: battlefield cards lift and lean towards it, hand cards rise out of
+   *  the hand (`handTop`: a hand along the top edge, which rises downwards). */
+  lift?: 'bf' | 'hand' | 'handTop';
 }
 
 /** Effect / counter / P/T / pile overlays in a 90×126 box scaled to the card. `drawnTapped`: the card itself is drawn
@@ -119,6 +122,8 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
     <div
       className={p.pinged ? 'tping' : undefined}
       data-iid={c.iid}
+      data-lift={p.lift}
+      data-rot={rot || undefined}
       onPointerDown={p.onDown}
       onContextMenu={p.onCtx}
       onDoubleClick={p.onDbl}
@@ -131,15 +136,16 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
         width: rect.w,
         height: rect.h,
         transform: rot ? `rotate(${rot}deg)` : undefined,
-        transition: p.transition ? 'transform .16s ease, left .12s, top .12s' : undefined,
+        transition: p.transition ? 'transform .3s cubic-bezier(.34,1.4,.5,1), left .2s cubic-bezier(.2,.8,.2,1), top .2s cubic-bezier(.2,.8,.2,1)' : undefined,
         zIndex: p.z,
         borderRadius: rad,
-        boxShadow: p.mulliganPick ? '0 0 0 3px #e0a84f, 0 0 14px rgba(224,168,79,.5)' : p.selected ? '0 0 0 2px var(--acc), 0 0 14px rgba(var(--acc-rgb),.5)' : '0 2px 6px rgba(0,0,0,.45)',
         opacity: p.hiddenForDrag ? 0 : p.dim ? 0.55 : 1,
         cursor: 'grab',
         touchAction: 'none',
       }}
     >
+      {/* the card itself: this is what lifts, leans and carries the shadow, so the box above keeps its place for the pointer */}
+      <div className={'tc3' + (p.mulliganPick ? ' mull' : p.selected ? ' sel' : '')}>
       {/* a pile of identical cards fans out sideways: up to four copies peek out to the right, behind the top card */}
       {p.onBf &&
         c.pile > 1 &&
@@ -162,6 +168,7 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
       {p.foreignColor && <div title="Owned by another player" style={{ position: 'absolute', left: 4, top: 4, width: 10, height: 10, borderRadius: 5, background: p.foreignColor, boxShadow: '0 0 0 2px #121317' }} />}
       {p.showFace && def && p.onTurn && rect.w >= 40 && <TurnButton def={def} onTurn={p.onTurn} size={Math.round(Math.max(14, Math.min(26, rect.w * 0.2)))} />}
       {p.peek && !look && rect.w > 60 && <div style={{ position: 'absolute', left: 3, top: 3, fontSize: 9, background: 'rgba(21,19,15,.85)', color: 'var(--acc-tx)', borderRadius: 4, padding: '1px 4px' }}>hover to peek</div>}
+      </div>
     </div>
   );
 });

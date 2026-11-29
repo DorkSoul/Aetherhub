@@ -574,7 +574,7 @@ export function HoverPreview() {
   const x = rect.right + 14 + H < vw ? rect.right + 14 : Math.max(4, rect.left - 14 - boxW);
   const y = Math.max(8, Math.min(rect.top - 40, vh - Math.max(boxH, H) - 90));
   return (
-    <div style={{ position: 'fixed', left: x, top: y, zIndex: 970, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: 6, width: boxW }}>
+    <div className="hoverprev" style={{ position: 'fixed', left: x, top: y, zIndex: 970, pointerEvents: 'none', display: 'flex', flexDirection: 'column', gap: 6, width: boxW, transformOrigin: x > rect.left ? '0 30%' : '100% 30%' }}>
       <div className="turn" style={{ width: boxW, height: boxH, position: 'relative' }}>
         <div className="turn" style={{ width: W, height: H, position: 'absolute', left: (boxW - W) / 2, top: (boxH - H) / 2, transform: sideways ? 'rotate(90deg)' : 'none' }}>
           <CardImage key={def.key} def={def} face={face} size="large" style={{ width: W, height: H, boxShadow: '0 18px 40px rgba(0,0,0,.65)', borderRadius: '4.75% / 3.4%' }} />

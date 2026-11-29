@@ -32,6 +32,8 @@ export const useApp = create<AppState>((set, get) => ({
   toasts: [],
   wsConnected: false,
   setMe: (me) => {
+    // settings the server doesn't know yet take their defaults
+    if (me) me = { ...me, prefs: mergePrefs(me.prefs) };
     set({ me });
     if (me) applyPrefs(me.prefs);
   },

@@ -7,7 +7,7 @@ import type { GameView } from '@aetherhub/shared';
 import { SEAT_ZONES } from '@aetherhub/shared';
 import { CARD_BACK, imgUrl } from '../../lib/base';
 
-const DURATION = 480;
+const DURATION = 440;
 const STAGGER = 70;
 const MAX_FLIGHTS = 10;
 /** Zones that draw each card on the table (everything else is a pile widget). */
@@ -81,7 +81,80 @@ function imageFor(v: GameView, prev: GameView | null, iid: string): string {
   return sleeve ? imgUrl(sleeve) || CARD_BACK : CARD_BACK;
 }
 
-function fly(src: { x: number; y: number; w: number; h: number }, dst: { x: number; y: number; w: number; h: number }, img: string, delay: number, rotateTo: number, intoPile: boolean, onLand?: () => void) {
+/** Flights in the air right now, over every table update: beyond the cap new ones are skipped (the cards just appear). */
+let airborne = 0;
+const MAX_AIRBORNE = 24;
+
+type Box = { x: number; y: number; w: number; h: number };
+
+/** A short ring that spreads from where a card lands or leaves. */
+function ring(at: Box, color: string, delay = 0) {
+  const r = document.createElement('div');
+  r.setAttribute('aria-hidden', 'true');
+  Object.assign(r.style, {
+    position: 'fixed',
+    left: `${at.x}px`,
+    top: `${at.y}px`,
+    width: `${at.w}px`,
+    height: `${at.h}px`,
+    zIndex: '899',
+    pointerEvents: 'none',
+    borderRadius: `${Math.max(3, at.w * 0.07)}px`,
+    boxShadow: `0 0 0 2px ${color}, 0 0 18px 2px ${color}`,
+    opacity: '0',
+  } satisfies Partial<CSSStyleDeclaration>);
+  document.body.appendChild(r);
+  const a = r.animate(
+    [
+      { transform: 'scale(.96)', opacity: 0.85 },
+      { transform: 'scale(1.32)', opacity: 0 },
+    ],
+    { duration: 420, delay, easing: 'cubic-bezier(.2,.7,.3,1)', fill: 'both' },
+  );
+  a.onfinish = a.oncancel = () => r.remove();
+}
+
+/** The card settles with a small bounce where it landed. */
+function settle(el: Element | null | undefined) {
+  const inner = el?.querySelector(':scope > .tc3') ?? el;
+  inner?.animate([{ transform: 'scale(1.1)' }, { transform: 'scale(.985)', offset: 0.6 }, { transform: 'scale(1)' }], { duration: 260, easing: 'ease-out' });
+}
+
+/** A pile widget nudges when a card goes into it or comes out of it. */
+function bumpPile(root: HTMLElement, seat: number, zone: string, delay: number) {
+  root.querySelector(`[data-seat="${seat}"] [data-pile="${zone}"]`)?.animate([{ transform: 'scale(1)' }, { transform: 'scale(1.07)' }, { transform: 'scale(1)' }], { duration: 240, delay, easing: 'ease-out' });
+}
+
+interface FlyOpts {
+  delay: number;
+  rotateTo: number;
+  intoPile: boolean;
+  /** shown first, turning over to `img` on the way (a card drawn or played from a hidden zone) */
+  backImg?: string;
+  /** colour of the ring where it lands; none when omitted */
+  landRing?: string;
+  onLand?: () => void;
+}
+
+function face(img: string, radius: string, back: boolean): HTMLDivElement {
+  const f = document.createElement('div');
+  Object.assign(f.style, {
+    position: 'absolute',
+    inset: '0',
+    borderRadius: radius,
+    backgroundImage: `url("${img}")`,
+    backgroundSize: 'cover',
+    backgroundPosition: 'center',
+    backgroundColor: '#15130f',
+    backfaceVisibility: 'hidden',
+    transform: back ? 'rotateY(180deg)' : 'none',
+  } satisfies Partial<CSSStyleDeclaration>);
+  return f;
+}
+
+/** Flies a copy of the card from `src` to `dst` along an arc: it comes up off the table, leans into the turn, and lands. */
+function fly(src: Box, dst: Box, img: string, o: FlyOpts) {
+  const radius = `${Math.max(3, dst.w * 0.05)}px`;
   const g = document.createElement('div');
   g.setAttribute('aria-hidden', 'true');
   Object.assign(g.style, {
@@ -92,35 +165,49 @@ function fly(src: { x: number; y: number; w: number; h: number }, dst: { x: numb
     height: `${dst.h}px`,
     zIndex: '900',
     pointerEvents: 'none',
-    borderRadius: `${Math.max(3, dst.w * 0.05)}px`,
-    backgroundImage: `url("${img}")`,
-    backgroundSize: 'cover',
-    backgroundPosition: 'center',
-    backgroundColor: '#15130f',
-    boxShadow: '0 10px 26px rgba(0,0,0,.55)',
+    borderRadius: radius,
     transformOrigin: 'center',
     opacity: '0',
   } satisfies Partial<CSSStyleDeclaration>);
+  // the card body turns inside the moving box, so the turn-over is independent of the path
+  const body = document.createElement('div');
+  Object.assign(body.style, { position: 'absolute', inset: '0', borderRadius: radius, transformStyle: 'preserve-3d' } satisfies Partial<CSSStyleDeclaration>);
+  body.appendChild(face(img, radius, false));
+  if (o.backImg) body.appendChild(face(o.backImg, radius, true));
+  g.appendChild(body);
   document.body.appendChild(g);
+  airborne++;
+
   const dx = src.x + src.w / 2 - (dst.x + dst.w / 2);
   const dy = src.y + src.h / 2 - (dst.y + dst.h / 2);
+  const dist = Math.hypot(dx, dy);
   const s = src.w / dst.w;
   // Between two small pile widgets the card would be a speck: let it grow to a readable size mid-flight.
-  const mid = Math.max(1 + (s - 1) * 0.35, Math.min(2.4, 70 / dst.w));
+  const mid = Math.max(1 + (s - 1) * 0.4, Math.min(2.4, 70 / dst.w)) * 1.12;
+  const arc = Math.min(90, 24 + dist * 0.12);
+  const lean = Math.max(-14, Math.min(14, -dx * 0.03));
+  const duration = DURATION + Math.min(240, dist * 0.22);
+  const low = '0 3px 6px rgba(0,0,0,.5)';
+  const high = '0 34px 44px rgba(0,0,0,.5)';
   const a = g.animate(
     [
-      { transform: `translate(${dx}px, ${dy}px) scale(${s})`, opacity: 1 },
-      { transform: `translate(${dx * 0.35}px, ${dy * 0.35 - 18}px) scale(${mid})`, opacity: 1, offset: 0.55 },
-      { transform: `translate(0, 0) scale(1) rotate(${rotateTo}deg)`, opacity: intoPile ? 0.35 : 1 },
+      { transform: `translate(${dx}px, ${dy}px) scale(${s}) rotate(0deg)`, opacity: 1, boxShadow: low, easing: 'cubic-bezier(.3,0,.5,1)' },
+      { transform: `translate(${dx * 0.45}px, ${dy * 0.45 - arc}px) scale(${mid}) rotate(${lean}deg)`, opacity: 1, boxShadow: high, offset: 0.5, easing: 'cubic-bezier(.4,0,.3,1)' },
+      { transform: `translate(0, 0) scale(1) rotate(${o.rotateTo}deg)`, opacity: o.intoPile ? 0.3 : 1, boxShadow: low },
     ],
-    { duration: DURATION, delay, easing: 'cubic-bezier(.25,.7,.3,1)', fill: 'both' },
+    { duration, delay: o.delay, fill: 'both' },
   );
+  if (o.backImg) body.animate([{ transform: 'perspective(900px) rotateY(180deg)' }, { transform: 'perspective(900px) rotateY(180deg)', offset: 0.15 }, { transform: 'perspective(900px) rotateY(0deg)', offset: 0.7 }, { transform: 'perspective(900px) rotateY(0deg)' }], { duration, delay: o.delay, fill: 'both', easing: 'ease-in-out' });
   const done = () => {
+    if (!g.isConnected) return;
     g.remove();
-    onLand?.();
+    airborne--;
+    if (o.landRing) ring(dst, o.landRing);
+    o.onLand?.();
   };
   a.onfinish = done;
   a.oncancel = done;
+  return duration + o.delay;
 }
 
 /**
@@ -193,10 +280,28 @@ function animate(prev: { snap: Snapshot; view: GameView }, v: GameView, root: HT
     const tapped = m.to.zone === 'battlefield' && !!v.cards[m.iid]?.tapped;
     if (tapped) dst = { x: dst.x + (dst.w - dst.h) / 2, y: dst.y + (dst.h - dst.w) / 2, w: dst.h, h: dst.w };
     if (src.w < 4 || dst.w < 4) continue;
+    if (airborne >= MAX_AIRBORNE) break;
     const delay = n * STAGGER;
+    const img = imageFor(v, prev.view, m.iid);
+    // a card that was face down where it came from (a library, another player's hand) turns over on the way
+    const owner = v.cards[m.iid]?.owner ?? prev.view.cards[m.iid]?.owner;
+    const sleeve = owner != null ? v.seats[owner]?.sleeve : null;
+    const back = sleeve ? imgUrl(sleeve) || CARD_BACK : CARD_BACK;
+    const wasHidden = m.from.zone === 'library' || !!m.fromIid || !!prev.view.cards[m.iid]?.hidden;
+    const backImg = !m.pop && wasHidden && img !== back ? back : undefined;
+    const onBf = m.to.zone === 'battlefield';
+    const total = fly(src, dst, img, {
+      delay,
+      rotateTo: tapped ? 90 : 0,
+      intoPile: !toEl,
+      backImg,
+      landRing: m.pop ? 'rgba(255,236,170,.75)' : onBf ? 'rgba(255,255,255,.5)' : m.to.zone === 'graveyard' ? 'rgba(240,110,90,.6)' : m.to.zone === 'exile' ? 'rgba(190,220,255,.7)' : undefined,
+      onLand: () => (toEl ? settle(toEl) : undefined),
+    });
     // Hide the real card until the flying copy lands on it.
-    toEl?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: DURATION + delay, fill: 'none' });
-    fly(src, dst, imageFor(v, prev.view, m.iid), delay, tapped ? 90 : 0, !toEl);
+    toEl?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: total, fill: 'none' });
+    if (PILES.has(m.from.zone)) bumpPile(root, m.from.seat, m.from.zone, delay);
+    if (!toEl) bumpPile(root, m.to.seat, m.to.zone, total - 60);
     n++;
   }
 }

@@ -45,8 +45,17 @@ export function isPanKey(e: KeyboardEvent): boolean {
   return e.key.toLowerCase() in WASD && !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
 }
 
-/** `el` is the play-area element (state, not a ref, so listeners attach once it exists). */
-export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: number; h: number }, world: World) {
+/** `el` is the play-area element (state, not a ref, so listeners attach once it exists). `size` is the surface the table
+ *  is drawn on. `toSurface` turns a pointer position into a point on that surface (it differs from the element's own
+ *  box when the table is tilted in 3D); by default it is the position inside the element. */
+export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: number; h: number }, world: World, toSurface?: (e: { clientX: number; clientY: number }) => { x: number; y: number }) {
+  const toSurfaceRef = useRef(toSurface);
+  toSurfaceRef.current = toSurface;
+  const surfacePt = useCallback((e: { clientX: number; clientY: number }, box: HTMLElement) => {
+    if (toSurfaceRef.current) return toSurfaceRef.current(e);
+    const r = box.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  }, []);
   const [cam, setCamState] = useState<Cam>(IDENTITY);
   const camRef = useRef<Cam>(IDENTITY);
   const sizeRef = useRef(size);
@@ -95,13 +104,13 @@ export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: n
       const sc = (e.target as HTMLElement | null)?.closest?.('[data-left-scroll]') as HTMLElement | null;
       if (sc && sc.scrollHeight > sc.clientHeight) return;
       e.preventDefault();
-      const r = el.getBoundingClientRect();
+      const p = surfacePt(e, el);
       const f = Math.pow(1.0015, -Math.max(-120, Math.min(120, e.deltaY * (e.deltaMode === 1 ? 33 : 1))));
-      zoomBy(f, e.clientX - r.left, e.clientY - r.top);
+      zoomBy(f, p.x, p.y);
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
-  }, [enabled, el, zoomBy]);
+  }, [enabled, el, zoomBy, surfacePt]);
 
   // W A S D / arrow keys pan smoothly while held.
   useEffect(() => {
@@ -150,19 +159,20 @@ export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: n
   // the context menu on press, it is held back and replayed on release.
   useEffect(() => {
     if (!enabled || !el) return;
-    let drag: { sx: number; sy: number; ox: number; oy: number; moved: boolean; menu: { target: EventTarget; x: number; y: number } | null } | null = null;
+    let drag: { sx: number; sy: number; px: number; py: number; ox: number; oy: number; moved: boolean; menu: { target: EventTarget; x: number; y: number } | null } | null = null;
     let suppressUntil = 0;
     let replaying = false;
     const onDown = (e: PointerEvent) => {
       if (e.button !== 2 || (e.target as HTMLElement).closest?.('[data-nopan]')) return;
-      drag = { sx: e.clientX, sy: e.clientY, ox: camRef.current.x, oy: camRef.current.y, moved: false, menu: null };
+      drag = { sx: e.clientX, sy: e.clientY, px: surfacePt(e, el).x, py: surfacePt(e, el).y, ox: camRef.current.x, oy: camRef.current.y, moved: false, menu: null };
     };
     const onMove = (e: PointerEvent) => {
       if (!drag) return;
       if (!drag.moved && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < 6) return;
       if (!drag.moved) setPanning(true);
       drag.moved = true;
-      setCam((c) => ({ ...c, x: drag!.ox + e.clientX - drag!.sx, y: drag!.oy + e.clientY - drag!.sy }));
+      const p = surfacePt(e, el);
+      setCam((c) => ({ ...c, x: drag!.ox + p.x - drag!.px, y: drag!.oy + p.y - drag!.py }));
     };
     const onUp = (e: PointerEvent) => {
       if (!drag || e.button !== 2) return;
@@ -198,7 +208,7 @@ export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: n
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
     };
-  }, [enabled, el, setCam]);
+  }, [enabled, el, setCam, surfacePt]);
 
   return { cam, camRef, setCam, zoomBy, reset, panning };
 }
