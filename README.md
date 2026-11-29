@@ -261,3 +261,8 @@ The preconstructed deck lists come from [MTGJSON](https://mtgjson.com).
 Aetherhub is unofficial Fan Content permitted under the Fan Content Policy. Not approved/endorsed by Wizards. Portions
 of the materials used are property of Wizards of the Coast. ©Wizards of the Coast LLC. Magic: The Gathering and its
 card names, text and art are trademarks and copyrights of Wizards of the Coast.
+
+## Support
+
+If you enjoy Aetherhub and want to support its development, you can sponsor it on
+[GitHub Sponsors](https://github.com/sponsors/DorkSoul).
