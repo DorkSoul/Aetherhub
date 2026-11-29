@@ -14,7 +14,7 @@ import { battlefieldMenu, cardLabel, cardMenu, diceMenu, handMenu, hostMenu, lib
 import { TableModals } from './modals';
 import { isPanKey, useCamera } from './camera';
 import { makeTilt, unproject } from './tilt';
-import { DragGhost, useCardLean } from './fx';
+import { DragGhost, useCardLean, useTableFx } from './fx';
 import { markDragged, useCardFlights } from './flights';
 import { ManaPoolBox } from '../rules/mana';
 import { ChatInput, dungeonLabel, LifeBox, LiveOverlays, LogFilters, LogList, Overlays, PhaseStrip, Pile, pileThumb, seatTint, TCard } from './parts';
@@ -151,6 +151,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   }, [v]);
 
   const me = v ? mySeat(v) : null;
+  useTableFx(v, areaRef, prefs.table3d && !reducedMotion, me);
   const turned = useTurned((s) => s.m);
   // A phone is too narrow for the grid's side-by-side seats, so it always shows one opponent at a time.
   const layout = free ? 'grid' : compact ? 'tab' : prefs.layout;
@@ -837,7 +838,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       <style>{`.tping{animation:tping 1.1s ease-out 2}@keyframes tping{0%{box-shadow:0 0 0 0 rgba(255,255,255,.95)}100%{box-shadow:0 0 0 22px rgba(255,255,255,0)}}.tarrow{animation:tfade 10s linear forwards}@keyframes tfade{0%,75%{opacity:1}100%{opacity:0}}.pile:hover{background:var(--surface4)!important}.ic:hover{background:var(--surface4)!important}.lifebox:hover{border-color:var(--line5)!important}.rspin{animation:rspin .8s linear infinite}@keyframes rspin{to{transform:rotate(360deg)}}.reduce-motion .tping,.reduce-motion .tarrow{animation:none}`}</style>
       {/* Top bar */}
       {compact ? (
-        <div className="row" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: TOPBAR, padding: '0 8px', background: 'var(--surface)', borderBottom: '1px solid var(--line3)', gap: 6, zIndex: 600, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', overscrollBehaviorX: 'contain', touchAction: 'pan-x' }}>
+        <div className="row topbar" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: TOPBAR, padding: '0 8px', background: 'var(--surface)', borderBottom: '1px solid var(--line3)', gap: 6, zIndex: 600, overflowX: 'auto', overflowY: 'hidden', scrollbarWidth: 'none', overscrollBehaviorX: 'contain', touchAction: 'pan-x' }}>
           <button className="tb sm" style={{ flexShrink: 0, fontSize: 16, padding: '0 11px' }} onClick={(e) => openMenuBelow(e.currentTarget, barMenu)} aria-label="Game menu">
             ☰
           </button>
@@ -862,7 +863,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
           )}
         </div>
       ) : (
-      <div className="row" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: TOPBAR, padding: '0 12px', background: 'var(--surface)', borderBottom: '1px solid var(--line3)', gap: 10, zIndex: 600 }}>
+      <div className="row topbar" style={{ position: 'absolute', left: 0, top: 0, right: 0, height: TOPBAR, padding: '0 12px', background: 'var(--surface)', borderBottom: '1px solid var(--line3)', gap: 10, zIndex: 600 }}>
         <button className="tb sm" onClick={(e) => (rules ? openMenuBelow(e.currentTarget, rulesGameMenu) : exit())} aria-label={rules ? 'Game menu' : 'Back to main menu'} aria-haspopup={rules ? 'menu' : undefined}>
           ◇ Menu{rules ? ' ▾' : ''}
         </button>
@@ -1061,7 +1062,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       {/* Table area */}
       <div
         ref={setArea}
-        className={prefs.table3d ? (drag?.moved ? 'fx3d dragging' : 'fx3d') : undefined}
+        className={prefs.table3d ? 'fx3d' + (drag?.moved ? ' dragging' : '') + (tilt ? ' tilted' : '') : undefined}
         style={{
           position: 'absolute',
           left: 0,
@@ -1390,7 +1391,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                   )}
                 </div>
               </div>
-              <div style={{ position: 'absolute', left: A.x, top: A.y, width: A.w, height: A.h, pointerEvents: 'none', boxShadow: isActive ? `inset 0 0 0 2px ${hexA(p.color, 0.9)}, inset 0 0 26px ${hexA(p.color, 0.18)}` : 'none', zIndex: 150 }} />
+              <div className={isActive ? 'seat-on' : undefined} style={{ position: 'absolute', left: A.x, top: A.y, width: A.w, height: A.h, pointerEvents: 'none', boxShadow: isActive ? `inset 0 0 0 2px ${hexA(p.color, 0.9)}, inset 0 0 26px ${hexA(p.color, 0.18)}` : 'none', zIndex: 150, ['--pc-a' as string]: hexA(p.color, 1), ['--pc-b' as string]: hexA(p.color, 0.5) }} />
               {(!p.connected || p.conceded) && (
                 <div className="col" style={{ position: 'absolute', left: A.x, top: A.y, width: A.w, height: A.h, background: 'rgba(14,15,18,.62)', alignItems: 'center', justifyContent: 'center', gap: 10, zIndex: 180, pointerEvents: p.conceded ? 'none' : 'auto' }}>
                   <div style={{ fontSize: 13, color: 'var(--tx3)' }}>{p.conceded ? (rules ? `${p.name} is out of the game · their cards left with them` : `${p.name} conceded · cards stay in place`) : `${p.name} disconnected · reconnecting automatically`}</div>
@@ -1574,7 +1575,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
         )}
 
         {v.stage === 'ended' && (
-          <div className="row" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 640, padding: '16px 22px', borderRadius: 14, background: 'var(--surface3)', border: '1px solid var(--acc)', boxShadow: 'var(--shadow)', fontSize: 15, flexWrap: 'wrap', justifyContent: 'center' }}>
+          <div className="row gameover" style={{ position: 'absolute', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 640, padding: '16px 22px', borderRadius: 14, background: 'var(--surface3)', border: '1px solid var(--acc)', boxShadow: 'var(--shadow)', fontSize: 15, flexWrap: 'wrap', justifyContent: 'center' }}>
             <b className="display" style={{ fontSize: 22 }}>{v.winner != null && v.winner === mySeat(v) ? 'You won!' : 'Game over'}</b>
             {v.winner != null ? ` · ${v.seats[v.winner].name} won` : ''}
             {v.settings.bo === 3 ? ` · match ${v.seats.map((s, i) => `${s.name} ${v.match.wins[i] || 0}`).join('–')}` : ''}
@@ -1831,6 +1832,7 @@ function viewMenu() {
     { kind: 'item' as const, label: 'Classic — lit in each player\u2019s colour', checked: p.tableTheme === 'classic', run: () => set({ tableTheme: 'classic' }), keep: true },
     { kind: 'item' as const, label: 'Felt — green baize', checked: p.tableTheme === 'felt', run: () => set({ tableTheme: 'felt' }), keep: true },
     { kind: 'item' as const, label: 'Playmats — a mat in each player\u2019s colour', checked: p.tableTheme === 'playmats', run: () => set({ tableTheme: 'playmats' }), keep: true },
+    { kind: 'item' as const, label: '3D table and effects', checked: p.table3d, run: () => set({ table3d: !p.table3d }), keep: true },
     ...(seat
       ? [
           { kind: 'sep' as const },

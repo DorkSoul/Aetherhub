@@ -153,7 +153,7 @@ test('box-select cards in your hand, then drag them together or move them from t
   await p.mouse.down();
   await p.mouse.move(c4.x + c4.width / 2, y + 4, { steps: 10 });
   await p.mouse.up();
-  const picked = await mine.evaluateAll((els) => els.filter((e) => /var\(--acc\)/.test((e as HTMLElement).style.boxShadow)).map((e) => (e as HTMLElement).dataset.iid));
+  const picked = await mine.evaluateAll((els) => els.filter((e) => (e as HTMLElement).dataset.selected != null).map((e) => (e as HTMLElement).dataset.iid));
   expect(picked).toHaveLength(3);
 
   // Drag one of them: all three move to the battlefield together.

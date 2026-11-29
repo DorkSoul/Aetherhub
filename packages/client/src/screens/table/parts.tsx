@@ -65,14 +65,14 @@ export function Overlays({ c, def, w, onBf, drawnTapped }: { c: CardView; def?: 
       {ctrs.length > 0 && (
         <div style={{ position: 'absolute', left: 2, bottom: 2, display: 'flex', flexDirection: 'column', alignItems: 'flex-start', gap: 2 }}>
           {ctrs.map((k, i) => (
-            <div key={i} style={{ ...chip, fontWeight: 600 }}>
+            <div key={k} className="chip-pop" style={{ ...chip, fontWeight: 600 }}>
               {k}
             </div>
           ))}
         </div>
       )}
       {pt && (
-        <div style={{ ...chip, position: 'absolute', right: 4.5, bottom: 4, minWidth: 15.5, height: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--display)', fontWeight: 700, ...(pt.delta !== 0 && { color: pt.delta > 0 ? '#8fdca6' : '#f5a397', borderColor: pt.delta > 0 ? 'rgba(143,220,166,.6)' : 'rgba(245,163,151,.6)' }) }}>
+        <div key={pt.txt} className="chip-pop" style={{ ...chip, position: 'absolute', right: 4.5, bottom: 4, minWidth: 15.5, height: 9, display: 'flex', alignItems: 'center', justifyContent: 'center', fontFamily: 'var(--display)', fontWeight: 700, ...(pt.delta !== 0 && { color: pt.delta > 0 ? '#8fdca6' : '#f5a397', borderColor: pt.delta > 0 ? 'rgba(143,220,166,.6)' : 'rgba(245,163,151,.6)' }) }}>
           {pt.txt}
         </div>
       )}
@@ -123,6 +123,7 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
       className={p.pinged ? 'tping' : undefined}
       data-iid={c.iid}
       data-lift={p.lift}
+      data-selected={p.selected || undefined}
       data-rot={rot || undefined}
       onPointerDown={p.onDown}
       onContextMenu={p.onCtx}
@@ -145,7 +146,7 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
       }}
     >
       {/* the card itself: this is what lifts, leans and carries the shadow, so the box above keeps its place for the pointer */}
-      <div className={'tc3' + (p.mulliganPick ? ' mull' : p.selected ? ' sel' : '')}>
+      <div className={'tc3' + (p.mulliganPick ? ' mull' : p.selected ? ' picked' : '')}>
       {/* a pile of identical cards fans out sideways: up to four copies peek out to the right, behind the top card */}
       {p.onBf &&
         c.pile > 1 &&
@@ -217,7 +218,7 @@ export function LifeBox({ seat, life, hist, onDelta, onSet, wheel = true }: { se
       style={{ position: 'absolute', left: 8, top: 36, width: 88, height: 58, borderRadius: 9, background: 'var(--surface2)', border: '1px solid var(--line3)', display: 'flex', alignItems: 'center', justifyContent: 'center', cursor: 'pointer', userSelect: 'none' }}
     >
       {edit == null ? (
-        <span className="display" style={{ fontSize: 30, color: life <= 10 ? '#f08a7a' : 'var(--tx)', pointerEvents: 'none' }}>
+        <span key={life} className="display life-num" style={{ fontSize: 30, color: life <= 10 ? '#f08a7a' : 'var(--tx)', pointerEvents: 'none' }}>
           {life}
         </span>
       ) : (
@@ -260,7 +261,7 @@ export function Pile({ r, label, count, thumb, back, hot, title, onDown, onClick
       onMouseLeave={onLeave}
       style={{ position: 'absolute', left: r.x, top: r.y, width: r.w, height: r.h, borderRadius: 7, background: 'var(--surface2)', border: `1px solid ${hot ? 'var(--acc)' : 'var(--line)'}`, display: 'flex', alignItems: 'center', gap: 6, padding: '0 6px', zIndex: 6, overflow: 'hidden', cursor: 'pointer', touchAction }}
     >
-      <div style={{ width: 15, height: 21, flexShrink: 0, borderRadius: 2, background: back ? `url("${thumb || CARD_BACK}") center/cover` : thumb ? `url("${thumb}") center 20%/cover` : '#26282e', boxShadow: '0 0 0 1px rgba(0,0,0,.5)' }} />
+      <div className="pile-thumb" data-deep={Number(count) > 1 || undefined} style={{ width: 15, height: 21, flexShrink: 0, borderRadius: 2, background: back ? `url("${thumb || CARD_BACK}") center/cover` : thumb ? `url("${thumb}") center 20%/cover` : '#26282e', boxShadow: '0 0 0 1px rgba(0,0,0,.5)' }} />
       <div className="col grow" style={{ lineHeight: 1.15, minWidth: 0 }}>
         <span style={{ fontSize: 10, color: 'var(--mu2)', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>{label}</span>
         <span className="mono" style={{ fontSize: 12.5, fontWeight: 600, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
@@ -283,6 +284,7 @@ export function PhaseStrip({ phase, onPick, target = null, compact = false }: { 
           onClick={() => onPick(i)}
           title={compact ? ph : undefined}
           aria-label={ph}
+          className={phase === i ? 'ph ph-on' : 'ph'}
           style={{ height: compact ? 26 : 24, minWidth: compact ? 24 : undefined, padding: compact ? 0 : '0 7px', border: 0, outline: target === i ? '1px dashed var(--acc)' : undefined, borderRadius: 6, background: phase === i ? 'var(--acc)' : 'transparent', color: phase === i ? 'var(--acc-ink)' : 'var(--mu)', fontWeight: phase === i ? 600 : 400, fontSize: compact ? 12 : 11, cursor: 'pointer', whiteSpace: 'nowrap' }}
         >
           {compact ? ph[0] : ph}

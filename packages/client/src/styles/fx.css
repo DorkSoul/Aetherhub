@@ -10,7 +10,7 @@
   isolation: isolate;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
 }
-.tc3.sel {
+.tc3.picked {
   box-shadow: 0 0 0 2px var(--acc), 0 0 14px rgba(var(--acc-rgb), 0.5);
 }
 .tc3.mull {
@@ -23,7 +23,7 @@
   box-shadow: var(--edge);
   transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.22s ease;
 }
-.fx3d .tc3.sel {
+.fx3d .tc3.picked {
   box-shadow: 0 0 0 2px var(--acc), 0 0 18px rgba(var(--acc-rgb), 0.6), var(--edge);
 }
 .fx3d .tc3.mull {
@@ -47,7 +47,7 @@
     transform: perspective(620px) translateY(var(--rise, 0)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--lift, 1.1));
     box-shadow: var(--lifted);
   }
-  .fx3d [data-lift]:hover > .tc3.sel {
+  .fx3d [data-lift]:hover > .tc3.picked {
     box-shadow: 0 0 0 2px var(--acc), 0 0 22px rgba(var(--acc-rgb), 0.65), var(--lifted);
   }
   .fx3d [data-lift]:hover > .tc3.mull {
@@ -77,4 +77,363 @@
 }
 .fx3d.dragging [data-lift]:hover > .tc3::after {
   opacity: 0;
+}
+
+/* ------------------------------------------------------------------ the 3D table and its seats */
+
+/* past the table's edges: the dark of the room */
+.fx3d.tilted {
+  background: radial-gradient(110% 80% at 50% 0%, #1b1e26 0%, #0b0c0f 62%, #060709 100%);
+}
+:root[data-theme='light'] .fx3d.tilted {
+  background: radial-gradient(110% 80% at 50% 0%, #dcdad2 0%, #c9c7be 70%);
+}
+/* the table's rim */
+[data-table-plane='3d'] {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 0 9px #191b21, 0 0 0 10px #000, 0 0 70px 26px rgba(0, 0, 0, 0.75);
+}
+:root[data-theme='light'] [data-table-plane='3d'] {
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 0 9px #b9b7ae, 0 0 0 10px #8f8d85, 0 0 60px 20px rgba(0, 0, 0, 0.25);
+}
+/* each battlefield is slightly sunk into the table */
+.fx3d [data-bf] {
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 0 46px rgba(0, 0, 0, 0.28);
+}
+/* the life total and the piles are raised blocks */
+.fx3d .lifebox,
+.fx3d .pile {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.16)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 rgba(0, 0, 0, 0.55), 0 5px 10px rgba(0, 0, 0, 0.3);
+  transition: translate 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+}
+.fx3d .lifebox:active,
+.fx3d .pile:active {
+  translate: 0 2px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.3);
+}
+/* a pile with more than one card shows the cards beneath the top one */
+.fx3d .pile-thumb[data-deep] {
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5), 1px 1px 0 #5b554e, 2px 2px 0 #2b2824, 3px 3px 0 #5b554e, 4px 5px 5px rgba(0, 0, 0, 0.5) !important;
+}
+/* a new life total drops into place */
+.fx3d .life-num {
+  display: inline-block;
+  animation: lifeNum 0.32s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes lifeNum {
+  from {
+    scale: 1.5;
+    opacity: 0.3;
+  }
+}
+/* counters and a changed power/toughness pop when they change */
+.fx3d .chip-pop {
+  animation: chipPop 0.36s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes chipPop {
+  from {
+    scale: 1.9;
+    filter: brightness(2);
+  }
+}
+/* the seat whose turn it is lights up as the turn reaches it */
+.fx3d .seat-on {
+  animation: seatOn 0.9s ease-out;
+}
+@keyframes seatOn {
+  from {
+    box-shadow: inset 0 0 0 3px var(--pc-a), inset 0 0 120px var(--pc-b);
+  }
+}
+/* the phase marker moves along the strip */
+.ph {
+  transition: background-color 0.18s ease, color 0.18s ease;
+}
+.ph-on {
+  animation: phOn 0.3s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+@keyframes phOn {
+  from {
+    scale: 0.8;
+  }
+}
+/* attack and block arrows fade in */
+.fx3d [data-combat-arrow] {
+  animation: arrowIn 0.22s ease-out;
+}
+@keyframes arrowIn {
+  from {
+    opacity: 0;
+  }
+}
+/* the card preview pops out of the card it belongs to */
+.hoverprev {
+  animation: prevIn 0.14s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes prevIn {
+  from {
+    scale: 0.9;
+    opacity: 0;
+  }
+}
+
+/* ------------------------------------------------------------------ everywhere: raised controls that press down */
+
+.tb,
+.mbtn,
+.sq,
+.chipb {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.14));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.22);
+  transition: translate 0.1s ease, box-shadow 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+.tb:hover,
+.mbtn:hover,
+.sq:hover,
+.chipb:hover {
+  translate: 0 -1px;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 rgba(0, 0, 0, 0.5), 0 6px 12px rgba(0, 0, 0, 0.28);
+}
+.tb:active,
+.mbtn:active,
+.sq:active,
+.chipb:active {
+  translate: 0 1px;
+  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.4);
+  transition-duration: 0.04s;
+}
+.pri {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 rgba(0, 0, 0, 0.5), 0 3px 10px rgba(var(--acc-rgb), 0.28);
+}
+.pri:hover {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 0 rgba(0, 0, 0, 0.5), 0 6px 20px rgba(var(--acc-rgb), 0.45);
+}
+:root[data-theme='light'] .tb,
+:root[data-theme='light'] .mbtn,
+:root[data-theme='light'] .sq,
+:root[data-theme='light'] .chipb {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.04));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 0 rgba(0, 0, 0, 0.12), 0 2px 5px rgba(0, 0, 0, 0.08);
+}
+:root[data-theme='light'] .tb:active,
+:root[data-theme='light'] .mbtn:active,
+:root[data-theme='light'] .sq:active,
+:root[data-theme='light'] .chipb:active {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.18);
+}
+.sw span {
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
+  transition: left 0.2s cubic-bezier(0.3, 1.5, 0.5, 1);
+}
+.seg,
+.nav {
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.inp,
+.csel {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.inp:focus {
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.22), 0 0 0 3px rgba(var(--acc-rgb), 0.18);
+}
+:root[data-theme='light'] .inp,
+:root[data-theme='light'] .csel {
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.08);
+}
+
+/* ------------------------------------------------------------------ everywhere: panels with depth, and how things arrive */
+
+.card-box {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 0 rgba(0, 0, 0, 0.35), 0 8px 20px rgba(0, 0, 0, 0.16);
+}
+:root[data-theme='light'] .card-box {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+.scrim {
+  animation: scrimIn 0.18s ease-out;
+}
+@keyframes scrimIn {
+  from {
+    opacity: 0;
+  }
+}
+.modal {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07), var(--shadow);
+  animation: modalIn 0.24s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+@keyframes modalIn {
+  from {
+    opacity: 0;
+    scale: 0.955;
+    translate: 0 14px;
+  }
+}
+.menu,
+.csel-menu {
+  animation: menuIn 0.12s ease-out;
+}
+@keyframes menuIn {
+  from {
+    opacity: 0;
+    translate: 0 -5px;
+  }
+}
+.mi {
+  transition: background-color 0.08s ease, padding-left 0.12s ease;
+}
+.mi:hover:not(:disabled) {
+  padding-left: 12px;
+}
+.toast {
+  animation: toastIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.3);
+}
+@keyframes toastIn {
+  from {
+    opacity: 0;
+    scale: 0.9;
+    translate: 0 -10px;
+  }
+}
+/* a screen fades up as you arrive on it */
+.screen {
+  animation: screenIn 0.26s ease-out;
+}
+@keyframes screenIn {
+  from {
+    opacity: 0;
+  }
+}
+.page-header h1 {
+  animation: headIn 0.34s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+@keyframes headIn {
+  from {
+    opacity: 0;
+    translate: -10px 0;
+  }
+}
+/* the rules game's floating question and its stack */
+.floatbox {
+  animation: floatIn 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.15);
+}
+@keyframes floatIn {
+  from {
+    opacity: 0;
+    scale: 0.96;
+  }
+}
+.stack-item {
+  animation: stackIn 0.28s cubic-bezier(0.2, 0.9, 0.3, 1.2);
+}
+@keyframes stackIn {
+  from {
+    opacity: 0;
+    translate: 0 -12px;
+    scale: 1.04;
+  }
+}
+
+/* ------------------------------------------------------------------ everywhere: tiles that lean towards the pointer */
+
+/* main menu rows, deck tiles and the deck builder's cards (lib/lean.ts sets --rx / --ry) */
+.mrow,
+.dcard,
+.screen .dtile {
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.2), box-shadow 0.22s ease, background-color 0.15s ease, border-color 0.15s ease;
+}
+.mrow,
+.dcard {
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.045), 0 1px 0 rgba(0, 0, 0, 0.4), 0 6px 14px rgba(0, 0, 0, 0.18);
+}
+@media (hover: hover) {
+  .mrow:hover,
+  .dcard:hover {
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px) scale(1.012);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 rgba(0, 0, 0, 0.4), 0 18px 34px rgba(0, 0, 0, 0.38);
+  }
+  .screen .dtile:hover {
+    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.035);
+    z-index: 2;
+  }
+}
+.mrow:active {
+  transform: translateY(1px) scale(0.995);
+  transition-duration: 0.05s;
+}
+/* the main menu's rows arrive one after another */
+.mrow {
+  animation: rowIn 0.42s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+}
+.mrow:nth-child(2) {
+  animation-delay: 0.04s;
+}
+.mrow:nth-child(3) {
+  animation-delay: 0.08s;
+}
+.mrow:nth-child(4) {
+  animation-delay: 0.12s;
+}
+.mrow:nth-child(5) {
+  animation-delay: 0.16s;
+}
+.mrow:nth-child(6) {
+  animation-delay: 0.2s;
+}
+.mrow:nth-child(n + 7) {
+  animation-delay: 0.24s;
+}
+@keyframes rowIn {
+  from {
+    opacity: 0;
+    translate: 0 16px;
+  }
+}
+
+/* a soft light in the accent colour behind every screen but the table */
+body::before {
+  content: '';
+  position: fixed;
+  inset: -30% -20% auto -20%;
+  height: 90%;
+  z-index: -1;
+  pointer-events: none;
+  background: radial-gradient(50% 60% at 30% 40%, rgba(var(--acc-rgb), 0.1), transparent 70%), radial-gradient(40% 50% at 75% 30%, rgba(var(--acc-rgb), 0.06), transparent 70%);
+  animation: ambient 46s ease-in-out infinite alternate;
+}
+@keyframes ambient {
+  to {
+    translate: 6% 8%;
+  }
+}
+
+/* ------------------------------------------------------------------ the table's bar and the end of the game */
+
+/* the bar floats above the table */
+.topbar {
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 8px 22px rgba(0, 0, 0, 0.4);
+}
+:root[data-theme='light'] .topbar {
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
+}
+:root[data-theme='light'] .fx3d .lifebox,
+:root[data-theme='light'] .fx3d .pile {
+  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.04)) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 rgba(0, 0, 0, 0.14), 0 5px 10px rgba(0, 0, 0, 0.1);
+}
+:root[data-theme='light'] .fx3d [data-bf] {
+  box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.08), inset 0 0 46px rgba(0, 0, 0, 0.06);
+}
+/* the result drops in */
+.gameover {
+  animation: overIn 0.5s cubic-bezier(0.2, 1.3, 0.4, 1);
+  box-shadow: 0 0 0 1px rgba(var(--acc-rgb), 0.4), 0 0 60px rgba(var(--acc-rgb), 0.35), var(--shadow) !important;
+}
+@keyframes overIn {
+  from {
+    opacity: 0;
+    scale: 0.7;
+    translate: 0 -30px;
+  }
 }

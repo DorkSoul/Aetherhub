@@ -1,62 +1,17 @@
 // Pointer-driven card motion for the 3D table. Nothing here goes through React state: the styles in fx.css read the
 // custom properties set on the elements.
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
-import type { Rect } from '@aetherhub/shared';
-
-const LEAN_DEG = 11;
+import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
+import type { GameView, Rect } from '@aetherhub/shared';
+import { attachLean } from '../../lib/lean';
 
 /**
- * The card under the pointer leans towards it, and a light follows the pointer across its face. One listener on the
- * play area finds the card (`[data-lift]`) and sets `--rx`, `--ry`, `--gx` and `--gy` on its inner `.tc3` element.
+ * The card under the pointer leans towards it, and a light follows the pointer across its face: the card's box is
+ * `[data-lift]` and the properties go on its inner `.tc3` element (see lib/lean.ts).
  */
 export function useCardLean(area: HTMLElement | null, enabled: boolean) {
   useEffect(() => {
     if (!area || !enabled) return;
-    let cur: HTMLElement | null = null;
-    let raf = 0;
-    let last: PointerEvent | null = null;
-    const clear = () => {
-      if (!cur) return;
-      for (const k of ['--rx', '--ry', '--gx', '--gy']) cur.style.removeProperty(k);
-      cur = null;
-    };
-    const apply = () => {
-      raf = 0;
-      const e = last;
-      if (!e || e.pointerType === 'touch') return clear();
-      const box = (e.target as HTMLElement | null)?.closest?.('[data-lift]') as HTMLElement | null;
-      const inner = box?.querySelector<HTMLElement>(':scope > .tc3') ?? null;
-      if (inner !== cur) clear();
-      if (!box || !inner) return;
-      cur = inner;
-      const r = box.getBoundingClientRect();
-      // pointer offset from the middle of the card, -1 … 1 across its drawn footprint
-      let nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
-      let ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
-      // a turned card (tapped, upside down) leans about its own axes
-      const rot = (Number(box.dataset.rot || 0) * Math.PI) / 180;
-      if (rot) [nx, ny] = [nx * Math.cos(rot) + ny * Math.sin(rot), -nx * Math.sin(rot) + ny * Math.cos(rot)];
-      inner.style.setProperty('--ry', `${(nx * LEAN_DEG).toFixed(2)}deg`);
-      inner.style.setProperty('--rx', `${(-ny * LEAN_DEG).toFixed(2)}deg`);
-      inner.style.setProperty('--gx', `${((nx + 1) * 50).toFixed(1)}%`);
-      inner.style.setProperty('--gy', `${((ny + 1) * 50).toFixed(1)}%`);
-    };
-    const move = (e: PointerEvent) => {
-      last = e;
-      if (!raf) raf = requestAnimationFrame(apply);
-    };
-    const leave = () => {
-      last = null;
-      clear();
-    };
-    area.addEventListener('pointermove', move);
-    area.addEventListener('pointerleave', leave);
-    return () => {
-      area.removeEventListener('pointermove', move);
-      area.removeEventListener('pointerleave', leave);
-      cancelAnimationFrame(raf);
-      clear();
-    };
+    return attachLean(area, '[data-lift]', { deg: 11, inner: (box) => box.querySelector<HTMLElement>(':scope > .tc3') });
   }, [area, enabled]);
 }
 
@@ -100,5 +55,149 @@ export function DragGhost({ r, rot, spring, children }: { r: Rect; rot: number; 
     <div ref={el} className="dragghost" style={{ position: 'absolute', left: 0, top: 0, width: r.w, height: r.h, zIndex: 650, pointerEvents: 'none', borderRadius: 6, boxShadow: spring ? '0 2px 0 rgba(0,0,0,.7), 0 26px 30px rgba(0,0,0,.5), 0 44px 60px rgba(0,0,0,.35)' : '0 14px 30px rgba(0,0,0,.6)', transition: 'width .08s, height .08s', willChange: 'transform' }}>
       {children}
     </div>
+  );
+}
+
+// ------------------------------------------------------------------ things that happen in the game
+
+/** A life change in flight over a seat's life total; changes that follow quickly add up in the same number. */
+interface Floater {
+  el: HTMLDivElement;
+  sum: number;
+  at: number;
+}
+
+function lifeFloater(box: HTMLElement, seat: number, delta: number, live: Map<number, Floater>) {
+  const now = Date.now();
+  const cur = live.get(seat);
+  const sum = cur && now - cur.at < 700 && cur.el.isConnected ? cur.sum + delta : delta;
+  if (cur) cur.el.remove();
+  if (!sum) return live.delete(seat);
+  const r = box.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.setAttribute('aria-hidden', 'true');
+  el.textContent = (sum > 0 ? '+' : '−') + Math.abs(sum);
+  Object.assign(el.style, {
+    position: 'fixed',
+    left: `${r.right - 6}px`,
+    top: `${r.top + r.height / 2 - 18}px`,
+    zIndex: '880',
+    pointerEvents: 'none',
+    font: '700 28px/1 var(--display)',
+    color: sum > 0 ? '#8fe3a8' : '#ff8a78',
+    textShadow: '0 2px 0 rgba(0,0,0,.75), 0 0 14px rgba(0,0,0,.8)',
+    whiteSpace: 'nowrap',
+  } satisfies Partial<CSSStyleDeclaration>);
+  document.body.appendChild(el);
+  const a = el.animate(
+    [
+      { transform: 'translate(0, 6px) scale(.6)', opacity: 0 },
+      { transform: 'translate(8px, -6px) scale(1.25)', opacity: 1, offset: 0.18 },
+      { transform: 'translate(10px, -14px) scale(1)', opacity: 1, offset: 0.7 },
+      { transform: 'translate(12px, -34px) scale(.95)', opacity: 0 },
+    ],
+    { duration: 1300, easing: 'ease-out', fill: 'both' },
+  );
+  a.onfinish = a.oncancel = () => {
+    el.remove();
+    if (live.get(seat)?.el === el) live.delete(seat);
+  };
+  live.set(seat, { el, sum, at: now });
+}
+
+/** A band across the table naming whose turn has started. */
+function turnBanner(area: HTMLElement, title: string, sub: string, color: string, mine: boolean) {
+  document.querySelectorAll('.turnbanner').forEach((b) => b.remove());
+  const r = area.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'turnbanner';
+  el.setAttribute('aria-hidden', 'true');
+  Object.assign(el.style, {
+    position: 'fixed',
+    left: `${r.left}px`,
+    top: `${r.top + r.height * 0.36}px`,
+    width: `${r.width}px`,
+    zIndex: '890',
+    pointerEvents: 'none',
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '4px',
+    padding: mine ? '16px 0 18px' : '10px 0 12px',
+    color: '#f3f0ea',
+    background: `linear-gradient(90deg, transparent 0%, rgba(9,10,13,.86) 24%, rgba(9,10,13,.86) 76%, transparent 100%)`,
+    borderTop: '1px solid transparent',
+    borderBottom: '1px solid transparent',
+    borderImage: `linear-gradient(90deg, transparent 8%, ${color} 35%, ${color} 65%, transparent 92%) 1`,
+    textShadow: '0 2px 10px rgba(0,0,0,.8)',
+  } satisfies Partial<CSSStyleDeclaration>);
+  const small = document.createElement('div');
+  small.textContent = sub;
+  Object.assign(small.style, { font: '600 11px/1 var(--font)', letterSpacing: '3px', textTransform: 'uppercase', color } satisfies Partial<CSSStyleDeclaration>);
+  const big = document.createElement('div');
+  big.textContent = title;
+  Object.assign(big.style, { font: `600 ${mine ? 40 : 26}px/1.1 var(--display)`, maxWidth: '80%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } satisfies Partial<CSSStyleDeclaration>);
+  el.append(small, big);
+  document.body.appendChild(el);
+  const total = mine ? 1500 : 1050;
+  const a = el.animate(
+    [
+      { opacity: 0, transform: 'scaleY(.2)', letterSpacing: '6px' },
+      { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0px', offset: 0.16 },
+      { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0.5px', offset: 0.8 },
+      { opacity: 0, transform: 'scaleY(.6)', letterSpacing: '2px' },
+    ],
+    { duration: total, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' },
+  );
+  a.onfinish = a.oncancel = () => el.remove();
+}
+
+/**
+ * Shows what just happened in the game, from one table update to the next: a life change floats up from the life total
+ * (its box jolts and, on a loss, the battlefield flashes red), and a band names the player whose turn has started.
+ * Nothing waits for these and nothing here takes input. `enabled` is false for reduced motion.
+ */
+export function useTableFx(v: GameView | null, root: RefObject<HTMLElement | null>, enabled: boolean, me: number | null) {
+  const last = useRef<GameView | null>(null);
+  const floaters = useRef(new Map<number, Floater>());
+  const bannerAt = useRef(0);
+  useEffect(() => {
+    const prev = last.current;
+    last.current = v;
+    const area = root.current;
+    if (!enabled || !v || !prev || prev === v || prev.id !== v.id || !area || document.hidden) return;
+    v.seats.forEach((s, i) => {
+      const before = prev.seats[i];
+      if (!before || before.life === s.life) return;
+      const d = s.life - before.life;
+      const box = area.querySelector<HTMLElement>(`[data-seat="${i}"] [data-life]`);
+      if (!box) return;
+      lifeFloater(box, i, d, floaters.current);
+      box.animate(
+        d < 0
+          ? [{ transform: 'translateX(0) scale(1)' }, { transform: 'translateX(-4px) scale(1.1)' }, { transform: 'translateX(4px) scale(1.1)' }, { transform: 'translateX(-2px) scale(1.04)' }, { transform: 'translateX(0) scale(1)' }]
+          : [{ transform: 'scale(1)' }, { transform: 'scale(1.12)' }, { transform: 'scale(1)' }],
+        { duration: 340, easing: 'ease-out' },
+      );
+      if (d < 0)
+        area.querySelector(`[data-seat="${i}"] [data-bf]`)?.animate([{ boxShadow: 'inset 0 0 0 0 rgba(255,70,60,0)' }, { boxShadow: 'inset 0 0 80px 8px rgba(255,70,60,.42)', offset: 0.22 }, { boxShadow: 'inset 0 0 0 0 rgba(255,70,60,0)' }], { duration: 560, easing: 'ease-out' });
+    });
+    if (v.stage !== 'ended' && (v.turn.active !== prev.turn.active || v.turn.n !== prev.turn.n)) {
+      const mine = v.turn.active === me;
+      const now = Date.now();
+      // other players' turns can fly by (a fast AI): only one band at a time, and none for a turn that follows at once
+      if (mine || now - bannerAt.current > 500) {
+        const p = v.seats[v.turn.active];
+        if (p) turnBanner(area, mine ? 'Your turn' : `${p.name}’s turn`, `Turn ${v.turn.n}`, p.color, mine);
+        bannerAt.current = now;
+      }
+    }
+  }, [v, enabled, me, root]);
+  useEffect(
+    () => () => {
+      document.querySelectorAll('.turnbanner').forEach((b) => b.remove());
+      for (const f of floaters.current.values()) f.el.remove();
+    },
+    [],
   );
 }

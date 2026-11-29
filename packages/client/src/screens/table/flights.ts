@@ -301,6 +301,8 @@ function animate(prev: { snap: Snapshot; view: GameView }, v: GameView, root: HT
     // Hide the real card until the flying copy lands on it.
     toEl?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: total, fill: 'none' });
     if (PILES.has(m.from.zone)) bumpPile(root, m.from.seat, m.from.zone, delay);
+    // a card leaving the battlefield leaves a mark where it lay: red when it dies, pale when it is exiled
+    if (m.from.zone === 'battlefield' && !onBf && (m.to.zone === 'graveyard' || m.to.zone === 'exile')) ring(src, m.to.zone === 'graveyard' ? 'rgba(240,110,90,.7)' : 'rgba(190,220,255,.8)', delay);
     if (!toEl) bumpPile(root, m.to.seat, m.to.zone, total - 60);
     n++;
   }

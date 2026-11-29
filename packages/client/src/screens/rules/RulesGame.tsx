@@ -180,6 +180,7 @@ function FloatingBox({ storeKey, children, hideBtn, width = 420, at }: { storeKe
   return (
     <div
       ref={ref}
+      className="floatbox"
       style={{ position: 'fixed', ...place, width, maxWidth: 'calc(100vw - 28px)', maxHeight: '88vh', overflowY: 'auto', zIndex: 900, display: 'flex', flexDirection: 'column', gap: 6, boxShadow: '0 10px 40px rgba(0,0,0,.45)', borderRadius: 12, cursor: 'move' }}
       onPointerDown={(e) => {
         if (e.button !== 0 || interactive(e.target)) return;
@@ -1406,7 +1407,7 @@ export default function RulesGame() {
         // On a computer the question floats in the middle of the screen, can be dragged, and remembers where it was put for this game
         // the result of the game, in the middle of the screen until closed
         const overBox = state?.over && !overClosed && (
-          <div role="dialog" aria-label="Game over" style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 960, padding: '20px 26px', borderRadius: 14, background: 'var(--surface3)', border: '1px solid var(--acc)', boxShadow: 'var(--shadow)', textAlign: 'center', maxWidth: 'calc(100vw - 32px)' }}>
+          <div role="dialog" aria-label="Game over" className="gameover" style={{ position: 'fixed', left: '50%', top: '50%', transform: 'translate(-50%, -50%)', zIndex: 960, padding: '20px 26px', borderRadius: 14, background: 'var(--surface3)', border: '1px solid var(--acc)', boxShadow: 'var(--shadow)', textAlign: 'center', maxWidth: 'calc(100vw - 32px)' }}>
             <h2 className="display" style={{ margin: '0 0 6px', fontSize: 28 }}>
               {state.over.t === 'Winner' ? (state.over.player === state.seat ? 'You won!' : state.names.length > 2 ? `${winner} wins` : 'You lost') : 'Draw'}
             </h2>
