@@ -1,4 +1,4 @@
-/* Depth and motion. Everything under `.fx3d` belongs to the 3D table (the "3D table" setting); the rest applies everywhere. */
+/* Depth and motion. Everything under `.fx3d` belongs to the table's effects (the "Table effects" setting); the rest applies everywhere. */
 
 /* ------------------------------------------------------------------ table cards */
 
@@ -17,7 +17,7 @@
   box-shadow: 0 0 0 3px #e0a84f, 0 0 14px rgba(224, 168, 79, 0.5);
 }
 
-/* 3D view: a card has an edge and a soft shadow on the table, and comes up to meet the pointer. */
+/* A card has an edge and a soft shadow on the table, and comes up to meet the pointer. */
 .fx3d .tc3 {
   --edge: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 3px 4px rgba(0, 0, 0, 0.5), 0 9px 16px rgba(0, 0, 0, 0.28);
   box-shadow: var(--edge);
@@ -79,22 +79,8 @@
   opacity: 0;
 }
 
-/* ------------------------------------------------------------------ the 3D table and its seats */
+/* ------------------------------------------------------------------ the table and its seats */
 
-/* past the table's edges: the dark of the room */
-.fx3d.tilted {
-  background: radial-gradient(110% 80% at 50% 0%, #1b1e26 0%, #0b0c0f 62%, #060709 100%);
-}
-:root[data-theme='light'] .fx3d.tilted {
-  background: radial-gradient(110% 80% at 50% 0%, #dcdad2 0%, #c9c7be 70%);
-}
-/* the table's rim */
-[data-table-plane='3d'] {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08), 0 0 0 9px #191b21, 0 0 0 10px #000, 0 0 70px 26px rgba(0, 0, 0, 0.75);
-}
-:root[data-theme='light'] [data-table-plane='3d'] {
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.6), 0 0 0 9px #b9b7ae, 0 0 0 10px #8f8d85, 0 0 60px 20px rgba(0, 0, 0, 0.25);
-}
 /* each battlefield is slightly sunk into the table */
 .fx3d [data-bf] {
   box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.35), inset 0 0 46px rgba(0, 0, 0, 0.28);

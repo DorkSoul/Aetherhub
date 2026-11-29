@@ -1,4 +1,4 @@
-// Pointer-driven card motion for the 3D table. Nothing here goes through React state: the styles in fx.css read the
+// Pointer-driven card motion on the table. Nothing here goes through React state: the styles in fx.css read the
 // custom properties set on the elements.
 import { useEffect, useLayoutEffect, useRef, type ReactNode, type RefObject } from 'react';
 import type { GameView, Rect } from '@aetherhub/shared';

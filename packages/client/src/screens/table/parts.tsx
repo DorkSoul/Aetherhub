@@ -28,7 +28,7 @@ export interface TCardProps {
   /** Local "show the other side" toggle (hand cards, meld pieces, cards you can't act on). */
   turned?: boolean;
   onTurn?: () => void;
-  /** How the card answers the pointer in the 3D view: battlefield cards lift and lean towards it, hand cards rise out of
+  /** How the card answers the pointer when table effects are on: battlefield cards lift and lean towards it, hand cards rise out of
    *  the hand (`handTop`: a hand along the top edge, which rises downwards). */
   lift?: 'bf' | 'hand' | 'handTop';
 }

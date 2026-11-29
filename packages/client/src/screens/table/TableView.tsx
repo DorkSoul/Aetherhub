@@ -13,7 +13,6 @@ import { bfCardRect, computeGeo, dropFrac, freeWorld, handRects, hitTest, pzOf, 
 import { battlefieldMenu, cardLabel, cardMenu, diceMenu, handMenu, hostMenu, libraryMenu, playerMenu, turnedKey } from './menus';
 import { TableModals } from './modals';
 import { isPanKey, useCamera } from './camera';
-import { makeTilt, unproject } from './tilt';
 import { DragGhost, useCardLean, useTableFx } from './fx';
 import { markDragged, useCardFlights } from './flights';
 import { ManaPoolBox } from '../rules/mana';
@@ -95,22 +94,9 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   }, []);
   // Phone-sized screens: compact top bar, no side panel, one opponent at a time, tap a card to see it.
   const compact = useCompact();
-  // The 3D table: the play area is drawn on a plane that leans away from the viewer (not on phones, where every pixel counts).
-  const tilt = useMemo(() => (prefs.table3d && !compact ? makeTilt(size) : null), [prefs.table3d, compact, size.w, size.h]);
-  const tiltRef = useRef(tilt);
-  tiltRef.current = tilt;
-  /** The surface the table is laid out on: the play area itself, or the (taller) leaning plane. */
-  const plane = useMemo(() => (tilt ? { w: tilt.w, h: tilt.planeH } : size), [tilt, size]);
-  /** Pointer position → a point on that surface. */
-  const toSurface = useCallback((e: { clientX: number; clientY: number }) => {
-    const r = areaRef.current!.getBoundingClientRect();
-    const x = e.clientX - r.left;
-    const y = e.clientY - r.top;
-    return tiltRef.current ? unproject(tiltRef.current, x, y) : { x, y };
-  }, []);
   // The Free view's table is a fixed size for the number of seats (not tied to the window or to the Grid / Tab layout); you zoom and pan around it.
-  const world = useMemo(() => (free ? freeWorld(v?.seats.length ?? 2) : plane), [free, v?.seats.length, plane]);
-  const camera = useCamera(free, areaEl, plane, world, toSurface);
+  const world = useMemo(() => (free ? freeWorld(v?.seats.length ?? 2) : size), [free, v?.seats.length, size]);
+  const camera = useCamera(free, areaEl, size, world);
   useCardLean(areaEl, prefs.table3d && !reducedMotion);
   const camRef = camera.camRef;
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -229,11 +215,11 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   }, [peek, places]);
 
   // ------------------------------------------------------------------ helpers
-  // Screen → table coordinates (undoes the 3D tilt and the Free view's camera).
+  // Screen → table coordinates (undoes the Free view's camera).
   const pt = useCallback((e: { clientX: number; clientY: number }) => {
-    const p = toSurface(e);
+    const r = areaRef.current!.getBoundingClientRect();
     const c = camRef.current;
-    return { x: (p.x - c.x) / c.k, y: (p.y - c.y) / c.k };
+    return { x: (e.clientX - r.left - c.x) / c.k, y: (e.clientY - r.top - c.y) / c.k };
   }, []);
 
   /** Text under a card preview. Effects, counters and changed P/T are drawn on the preview itself (live); the text keeps the rest. */
@@ -1062,23 +1048,19 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       {/* Table area */}
       <div
         ref={setArea}
-        className={prefs.table3d ? 'fx3d' + (drag?.moved ? ' dragging' : '') + (tilt ? ' tilted' : '') : undefined}
+        className={prefs.table3d ? 'fx3d' + (drag?.moved ? ' dragging' : '') : undefined}
         style={{
           position: 'absolute',
           left: 0,
           top: TOPBAR,
           right: panelWidth,
           bottom: 0,
-          overflow: free || tilt ? 'hidden' : undefined,
+          overflow: free ? 'hidden' : undefined,
           // Free view: past the table's edges is plain border.
           background: free ? (prefs.theme === 'light' ? '#fff' : '#000') : undefined,
           cursor: camera.panning ? 'grabbing' : undefined,
-          perspective: tilt ? tilt.persp : undefined,
-          perspectiveOrigin: '50% 0%',
         }}
       >
-        {/* The surface the table lies on: hinged on the bottom edge and leaning back in the 3D view, the play area itself otherwise. */}
-        <div data-table-plane={tilt ? '3d' : 'flat'} style={{ position: 'absolute', left: 0, top: size.h - plane.h, width: plane.w, height: plane.h, transformOrigin: '50% 100%', transform: tilt ? `rotateX(${tilt.deg}deg)` : undefined }}>
         {/* The table "world": transformed by the camera in the Free view, identity otherwise. */}
         <div
           style={{
@@ -1555,7 +1537,6 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
           {arrowDraft && <line x1={arrowDraft.x1} y1={arrowDraft.y1} x2={arrowDraft.x2} y2={arrowDraft.y2} stroke="var(--acc)" strokeWidth={3} strokeDasharray="7 6" strokeLinecap="round" />}
         </svg>
         </div>
-        </div>
 
         {free && (
           <div className="row" data-nopan style={{ position: 'absolute', right: 12, bottom: 12, zIndex: 630, gap: 4, padding: 4, borderRadius: 10, background: 'var(--surface3)', border: '1px solid var(--line4)', boxShadow: 'var(--shadow)' }} onPointerDown={(e) => e.stopPropagation()}>
@@ -1832,7 +1813,7 @@ function viewMenu() {
     { kind: 'item' as const, label: 'Classic — lit in each player\u2019s colour', checked: p.tableTheme === 'classic', run: () => set({ tableTheme: 'classic' }), keep: true },
     { kind: 'item' as const, label: 'Felt — green baize', checked: p.tableTheme === 'felt', run: () => set({ tableTheme: 'felt' }), keep: true },
     { kind: 'item' as const, label: 'Playmats — a mat in each player\u2019s colour', checked: p.tableTheme === 'playmats', run: () => set({ tableTheme: 'playmats' }), keep: true },
-    { kind: 'item' as const, label: '3D table and effects', checked: p.table3d, run: () => set({ table3d: !p.table3d }), keep: true },
+    { kind: 'item' as const, label: 'Table effects', checked: p.table3d, run: () => set({ table3d: !p.table3d }), keep: true },
     ...(seat
       ? [
           { kind: 'sep' as const },
