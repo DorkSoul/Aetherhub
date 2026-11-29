@@ -10,6 +10,8 @@ export interface LeanOptions {
 }
 
 const PROPS = ['--rx', '--ry', '--gx', '--gy'];
+/** the system's reduced-motion setting: nothing leans */
+const reduced = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 /** Starts following the pointer over every `selector` box inside `root`; returns the function that stops it. */
 export function attachLean(root: HTMLElement | Document, selector: string, opts: LeanOptions): () => void {
@@ -24,7 +26,7 @@ export function attachLean(root: HTMLElement | Document, selector: string, opts:
   const apply = () => {
     raf = 0;
     const e = last;
-    if (!e || e.pointerType === 'touch' || document.documentElement.classList.contains('reduce-motion')) return clear();
+    if (!e || e.pointerType === 'touch' || document.documentElement.classList.contains('reduce-motion') || reduced.matches) return clear();
     const box = (e.target as HTMLElement | null)?.closest?.(selector) as HTMLElement | null;
     const inner = box ? (opts.inner ? opts.inner(box) : box) : null;
     if (inner !== cur) clear();

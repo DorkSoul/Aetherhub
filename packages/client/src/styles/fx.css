@@ -101,15 +101,19 @@
 }
 /* the life total and the piles are raised blocks */
 .fx3d .lifebox,
-.fx3d .pile {
+.fx3d .lifebox:hover,
+.fx3d .pile,
+.fx3d .pile:hover {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, 0.16)) !important;
+}
+.fx3d .lifebox,
+.fx3d .pile {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 rgba(0, 0, 0, 0.55), 0 5px 10px rgba(0, 0, 0, 0.3);
-  transition: translate 0.12s ease, box-shadow 0.12s ease, border-color 0.12s ease;
+  transition: box-shadow 0.12s ease, border-color 0.12s ease, background-color 0.12s ease;
 }
 .fx3d .lifebox:active,
 .fx3d .pile:active {
-  translate: 0 2px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05), 0 0 0 rgba(0, 0, 0, 0.55), 0 1px 3px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--press-shadow);
 }
 /* a pile with more than one card shows the cards beneath the top one */
 .fx3d .pile-thumb[data-deep] {
@@ -179,48 +183,68 @@
 
 /* ------------------------------------------------------------------ everywhere: raised controls that press down */
 
+/* The controls keep their place and size in every state (a control that moved under the pointer could lose the click):
+   only the light and the shadow change. */
+:root {
+  --raise: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.14));
+  --raise-pri: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12));
+  --raise-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.22);
+  --raise-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, 0.12), 0 2px 0 rgba(0, 0, 0, 0.5), 0 6px 12px rgba(0, 0, 0, 0.3);
+  --press-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.42);
+}
+:root[data-theme='light'] {
+  --raise: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.04));
+  --raise-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 0 rgba(0, 0, 0, 0.12), 0 2px 5px rgba(0, 0, 0, 0.08);
+  --raise-shadow-hi: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 rgba(0, 0, 0, 0.14), 0 5px 10px rgba(0, 0, 0, 0.12);
+  --press-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.2);
+}
+.tb,
+.tb:hover,
+.tb.on,
+.mbtn,
+.mbtn:hover,
+.mbtn.on,
+.sq,
+.sq:hover,
+.chipb,
+.chipb:hover,
+.chipb.on,
+.danger:hover {
+  background-image: var(--raise);
+}
 .tb,
 .mbtn,
 .sq,
 .chipb {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0) 48%, rgba(0, 0, 0, 0.14));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 1px 0 rgba(0, 0, 0, 0.5), 0 2px 6px rgba(0, 0, 0, 0.22);
-  transition: translate 0.1s ease, box-shadow 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+  box-shadow: var(--raise-shadow);
+  transition: box-shadow 0.12s ease, background-color 0.12s ease, border-color 0.12s ease, color 0.12s ease, filter 0.12s ease;
 }
 .tb:hover,
 .mbtn:hover,
 .sq:hover,
 .chipb:hover {
-  translate: 0 -1px;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.1), 0 2px 0 rgba(0, 0, 0, 0.5), 0 6px 12px rgba(0, 0, 0, 0.28);
+  box-shadow: var(--raise-shadow-hi);
 }
 .tb:active,
 .mbtn:active,
 .sq:active,
 .chipb:active {
-  translate: 0 1px;
-  box-shadow: inset 0 2px 5px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--press-shadow);
+  filter: brightness(0.92);
   transition-duration: 0.04s;
 }
+.pri,
+.pri:hover {
+  background-image: var(--raise-pri) !important;
+}
 .pri {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.22), rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, 0.12)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35), 0 1px 0 rgba(0, 0, 0, 0.5), 0 3px 10px rgba(var(--acc-rgb), 0.28);
 }
 .pri:hover {
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.4), 0 2px 0 rgba(0, 0, 0, 0.5), 0 6px 20px rgba(var(--acc-rgb), 0.45);
 }
-:root[data-theme='light'] .tb,
-:root[data-theme='light'] .mbtn,
-:root[data-theme='light'] .sq,
-:root[data-theme='light'] .chipb {
-  background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.04));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 1px 0 rgba(0, 0, 0, 0.12), 0 2px 5px rgba(0, 0, 0, 0.08);
-}
-:root[data-theme='light'] .tb:active,
-:root[data-theme='light'] .mbtn:active,
-:root[data-theme='light'] .sq:active,
-:root[data-theme='light'] .chipb:active {
-  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.18);
+.pri:active {
+  box-shadow: var(--press-shadow);
 }
 .sw span {
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.4);
@@ -281,10 +305,7 @@
   }
 }
 .mi {
-  transition: background-color 0.08s ease, padding-left 0.12s ease;
-}
-.mi:hover:not(:disabled) {
-  padding-left: 12px;
+  transition: background-color 0.08s ease;
 }
 .toast {
   animation: toastIn 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.3);
@@ -350,16 +371,16 @@
 @media (hover: hover) {
   .mrow:hover,
   .dcard:hover {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-3px) scale(1.012);
+    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.015);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 rgba(0, 0, 0, 0.4), 0 18px 34px rgba(0, 0, 0, 0.38);
   }
   .screen .dtile:hover {
-    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) translateY(-4px) scale(1.035);
+    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.04);
     z-index: 2;
   }
 }
 .mrow:active {
-  transform: translateY(1px) scale(0.995);
+  box-shadow: var(--press-shadow);
   transition-duration: 0.05s;
 }
 /* the main menu's rows arrive one after another */
@@ -418,7 +439,9 @@ body::before {
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.1);
 }
 :root[data-theme='light'] .fx3d .lifebox,
-:root[data-theme='light'] .fx3d .pile {
+:root[data-theme='light'] .fx3d .lifebox:hover,
+:root[data-theme='light'] .fx3d .pile,
+:root[data-theme='light'] .fx3d .pile:hover {
   background-image: linear-gradient(180deg, rgba(255, 255, 255, 0.8), rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, 0.04)) !important;
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 2px 0 rgba(0, 0, 0, 0.14), 0 5px 10px rgba(0, 0, 0, 0.1);
 }
@@ -435,5 +458,40 @@ body::before {
     opacity: 0;
     scale: 0.7;
     translate: 0 -30px;
+  }
+}
+
+/* ------------------------------------------------------------------ reduced motion (the system setting) */
+
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  .screen,
+  .page-header h1,
+  .scrim,
+  .modal,
+  .menu,
+  .csel-menu,
+  .toast,
+  .floatbox,
+  .stack-item,
+  .mrow,
+  .gameover,
+  .hoverprev,
+  .ph-on,
+  .fx3d .life-num,
+  .fx3d .chip-pop,
+  .fx3d .seat-on,
+  .fx3d [data-combat-arrow] {
+    animation: none !important;
+  }
+  .tc3,
+  .mrow,
+  .dcard,
+  .screen .dtile,
+  .tb,
+  .mbtn,
+  .sq,
+  .chipb {
+    transition: none !important;
   }
 }
