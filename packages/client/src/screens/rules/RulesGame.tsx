@@ -1425,7 +1425,7 @@ export default function RulesGame() {
         const w = state?.waiting;
         // declaring attackers or blockers: a small box over the top opponent's hand (clear of the name panels, which are click targets), kept apart from where other questions are dragged, so the board stays clickable
         const combat = w?.kind.t === 'Attackers' || w?.kind.t === 'Blockers';
-        const boxWidth = combat ? 340 : w && v && isGridPick(w, v, state.names) ? 880 : w?.kind.t === 'Mulligan' && w.kind.peek.length > 0 ? 540 : 420;
+        const boxWidth = combat ? 340 : w && v && isGridPick(w, v, state.names) ? 880 : w?.kind.t === 'Mulligan' ? 880 : 420;
         const floating =
           !compact && decision ? (
             <FloatingBox storeKey={`aetherhub.rules${combat ? 'Combat' : 'Prompt'}.${gameId}`} width={boxWidth} at={combat ? { left: 'calc(50% + 130px)', top: 54 } : undefined}>

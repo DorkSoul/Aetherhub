@@ -378,10 +378,18 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
     return (
       <div style={box}>
         <h3 style={{ margin: '0 0 8px' }}>Keep this hand?{k.mulligans ? ` (mulligan ${k.mulligans})` : ''}</h3>
-        <div style={{ display: 'flex', flexWrap: 'wrap', marginBottom: 8 }}>
-          {k.hand.map((id) => (
-            <div key={id} style={{ margin: 3, padding: '4px 10px', border: '1px solid var(--line2)', borderRadius: 8, background: 'var(--surface2)' }}>{cardName(id)}</div>
-          ))}
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginBottom: 10 }}>
+          {k.hand.map((id) => {
+            const c = v.cards.find((x) => x.id === id) ?? v.decision_cards.find((x) => x.id === id);
+            const def = c ? defOf(c, images[c.name], images['@back:' + c.name]) : null;
+            return def ? (
+              <div key={id} {...previewProps(def, undefined, 0, 'o:' + id)}>
+                <CardImage def={def} style={{ width: 110, height: Math.round((110 * 88) / 63), borderRadius: 6 }} />
+              </div>
+            ) : (
+              <div key={id} style={{ padding: '4px 10px', border: '1px solid var(--line2)', borderRadius: 8, background: 'var(--surface2)' }}>{cardName(id)}</div>
+            );
+          })}
         </div>
         {k.peek.length > 0 && (
           <>
