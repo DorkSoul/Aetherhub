@@ -20,7 +20,7 @@
       "effects": [
         { "type": "Sacrifice", "who": { "type": "Target", "idx": 0 } },
         {
-          "type": "SearchLibrary",
+          "type": "SearchLibrary", "by_owner": true,
           "who": { "type": "ControllerOf", "of": { "type": "Target", "idx": 0 } },
           "filter": { "types": ["Artifact"], "not_types": ["Creature"] },
           "to": "Battlefield",

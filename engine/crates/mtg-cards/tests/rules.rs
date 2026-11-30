@@ -1901,3 +1901,28 @@ fn opening_hand_reveal_is_the_players_choice() {
         assert_eq!(g.battlefield.len(), if reveal { 1 } else { 0 }, "reveal = {reveal}");
     }
 }
+
+/// "Its controller may search their library": the player whose creature was exiled makes the search, not the player
+/// who cast the spell.
+#[test]
+fn a_search_given_to_another_player_is_that_players_choice() {
+    let mut g = game();
+    g.add_card("Plains", 0, Zone::Battlefield);
+    g.add_card("Path to Exile", 0, Zone::Hand);
+    let bears = g.add_card("Grizzly Bears", 1, Zone::Battlefield);
+    g.add_card("Forest", 1, Zone::Library);
+    g.add_card("Island", 1, Zone::Library);
+    g.start_at(0, Step::Main1);
+    g.cast(0, "Path to Exile", &[Obj::card(bears)]);
+    g.resolve_stack();
+    let d = g.next_decision().unwrap();
+    assert_eq!(d.player, 1);
+    let DecisionKind::Pick { options, min, purpose, .. } = d.kind else { panic!("expected the search, got {:?}", d.kind) };
+    assert!(matches!(purpose, PickPurpose::Search));
+    assert_eq!((options.len(), min), (2, 0));
+    g.apply(Choice::Pick { indices: vec![1] }).unwrap();
+    g.next_decision();
+    let land = g.find("Island", Zone::Battlefield).unwrap();
+    assert!(g.card(land).tapped);
+    assert_eq!(g.card(land).cur.controller, 1);
+}

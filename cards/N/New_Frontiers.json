@@ -12,7 +12,7 @@
           "objects": { "type": "EachPlayer" },
           "effects": [
             {
-              "type": "SearchLibrary",
+              "type": "SearchLibrary", "by_owner": true,
               "who": { "type": "Remembered" },
               "filter": { "types": ["Land"], "supertypes": ["Basic"] },
               "n": { "type": "X" },

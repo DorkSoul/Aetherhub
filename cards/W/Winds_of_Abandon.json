@@ -30,7 +30,7 @@
      }
     },
     {
-     "type": "SearchLibrary",
+     "type": "SearchLibrary", "by_owner": true,
      "who": {
       "type": "ControllerOf",
       "of": {
@@ -85,7 +85,7 @@
        }
       },
       {
-       "type": "SearchLibrary",
+       "type": "SearchLibrary", "by_owner": true,
        "who": {
         "type": "ControllerOf",
         "of": {

@@ -9,7 +9,7 @@
         { "what": { "type": "Permanent", "filter": { "any_of": [ { "types": ["Creature"] }, { "subtypes": ["Spacecraft"] } ] } }, "label": "target creature or Spacecraft" }
       ],
       "effects": [
-        { "type": "SearchLibrary", "who": { "type": "ControllerOf", "of": { "type": "Target", "idx": 0 } }, "filter": { "types": ["Land"], "supertypes": ["Basic"] }, "n": { "type": "Fixed", "n": 1 }, "to": "Hand", "reveal": true },
+        { "type": "SearchLibrary", "by_owner": true, "who": { "type": "ControllerOf", "of": { "type": "Target", "idx": 0 } }, "filter": { "types": ["Land"], "supertypes": ["Basic"] }, "n": { "type": "Fixed", "n": 1 }, "to": "Hand", "reveal": true },
         { "type": "Exile", "what": { "type": "Target", "idx": 0 } }
       ]
     }

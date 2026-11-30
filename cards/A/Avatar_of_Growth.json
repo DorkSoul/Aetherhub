@@ -26,7 +26,7 @@
           "objects": { "type": "EachPlayer" },
           "effects": [
             {
-              "type": "SearchLibrary",
+              "type": "SearchLibrary", "by_owner": true,
               "who": { "type": "EachObject" },
               "filter": { "types": ["Land"], "supertypes": ["Basic"] },
               "n": { "type": "Fixed", "n": 2 },

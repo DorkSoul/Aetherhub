@@ -88,7 +88,8 @@
                 "n": 1
               },
               "to": "Battlefield",
-              "shuffle": true
+              "shuffle": true,
+              "by_owner": true
             }
           ]
         }

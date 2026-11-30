@@ -82,7 +82,8 @@
                       },
                       "to": "Battlefield",
                       "tapped": true,
-                      "shuffle": true
+                      "shuffle": true,
+                      "by_owner": true
                     }
                   ]
                 }

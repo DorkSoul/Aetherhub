@@ -40,7 +40,8 @@
                 "type": "Fixed",
                 "n": 1
               },
-              "to": "Battlefield"
+              "to": "Battlefield",
+              "by_owner": true
             }
           ]
         }
