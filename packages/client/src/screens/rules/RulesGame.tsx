@@ -218,7 +218,7 @@ function FloatingBox({ storeKey, children, hideBtn, width = 420, at }: { storeKe
 }
 
 /** Minimal view: three separate indicators (whose turn to act, what is on the stack, messages) instead of one icon. */
-function StatusChips({ priority, stackCount, stackEmpty, noteCount, open, setOpen, last, right }: { priority: boolean; stackCount: number; stackEmpty: boolean; noteCount: number; open: 'stack' | 'notes' | null; setOpen: (v: 'stack' | 'notes' | null) => void; /** the last button: the log and chat on a desktop, the messages on a phone */ last: { label: string; title: string; on: boolean; run: () => void }; right: number }) {
+function StatusChips({ priority, stackCount, stackEmpty, noteCount, open, setOpen, last, right, compact }: { /** a phone: icons where a desktop has words */ compact: boolean; priority: boolean; stackCount: number; stackEmpty: boolean; noteCount: number; open: 'stack' | 'notes' | null; setOpen: (v: 'stack' | 'notes' | null) => void; /** the last button: the log and chat on a desktop, the messages on a phone */ last: { label: string; title: string; on: boolean; run: () => void }; right: number }) {
   const chip = (on: boolean, extra?: React.CSSProperties): React.CSSProperties => ({ borderColor: on ? 'var(--acc)' : undefined, color: on ? 'var(--tx)' : 'var(--mu)', ...extra });
   return (
     <div style={{ position: 'fixed', right, top: 62, zIndex: 901, display: 'flex', gap: 6 }}>
@@ -230,9 +230,10 @@ function StatusChips({ priority, stackCount, stackEmpty, noteCount, open, setOpe
         Stack{stackCount > 0 ? ` ${stackCount}` : ''}
       </button>
       <button className="tb sm" aria-pressed={open === 'notes'} style={chip(noteCount > 0)} title="Messages and warnings (cards the AI plays badly, undo requests, ...)" onClick={() => setOpen(open === 'notes' ? null : 'notes')}>
-        ⓘ{noteCount > 0 ? ` ${noteCount}` : ''}
+        {compact ? 'ⓘ' : 'Messages'}
+        {noteCount > 0 ? ` ${noteCount}` : ''}
       </button>
-      <button className={'tb sm' + (last.on ? ' on' : '')} aria-pressed={last.on} style={last.on ? undefined : chip(false)} title={last.title} aria-label={last.label === '▤' ? last.title : undefined} onClick={last.run}>
+      <button className={'tb sm' + (last.on ? ' on' : '')} aria-pressed={last.on} style={last.on ? undefined : chip(false)} title={last.title} aria-label={compact ? last.title : undefined} onClick={last.run}>
         {last.label}
       </button>
     </div>
@@ -1468,6 +1469,7 @@ export default function RulesGame() {
                 open={chipOpen}
                 setOpen={setChipOpen}
                 right={rightEdge}
+                compact={compact}
                 last={
                   compact
                     ? { label: '▤', title: 'Messages', on: msgOpen, run: () => setMsgOpen(!msgOpen) }
