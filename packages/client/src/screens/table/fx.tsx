@@ -11,7 +11,7 @@ import { attachLean } from '../../lib/lean';
 export function useCardLean(area: HTMLElement | null, enabled: boolean) {
   useEffect(() => {
     if (!area || !enabled) return;
-    return attachLean(area, '[data-lift]', { deg: 11, inner: (box) => box.querySelector<HTMLElement>(':scope > .tc3') });
+    return attachLean(area, '[data-lift]', { inner: (box) => box.querySelector<HTMLElement>(':scope > .tc3') });
   }, [area, enabled]);
 }
 
@@ -23,7 +23,7 @@ export function DragGhost({ r, rot, spring, children }: { r: Rect; rot: number; 
   const el = useRef<HTMLDivElement>(null);
   const goal = useRef({ x: r.x, y: r.y, rot });
   goal.current = { x: r.x, y: r.y, rot };
-  const at = useRef({ x: r.x, y: r.y, swing: 0, pitch: 0 });
+  const at = useRef({ x: r.x, y: r.y, swing: 0 });
   useLayoutEffect(() => {
     if (spring || !el.current) return;
     el.current.style.transform = `translate(${r.x}px, ${r.y}px)${rot ? ` rotate(${rot}deg)` : ''}`;
@@ -42,10 +42,9 @@ export function DragGhost({ r, rot, spring, children }: { r: Rect; rot: number; 
       const ny = a.y + (g.y - a.y) * k;
       const ease = 1 - Math.exp(-dt * 12);
       a.swing += (Math.max(-18, Math.min(18, ((nx - a.x) / dt) * 0.02)) - a.swing) * ease;
-      a.pitch += (Math.max(-14, Math.min(14, ((ny - a.y) / dt) * -0.016)) - a.pitch) * ease;
       a.x = nx;
       a.y = ny;
-      if (el.current) el.current.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px) perspective(700px) rotateX(${a.pitch.toFixed(2)}deg) rotate(${(g.rot + a.swing).toFixed(2)}deg) scale(1.06)`;
+      if (el.current) el.current.style.transform = `translate(${nx.toFixed(1)}px, ${ny.toFixed(1)}px) rotate(${(g.rot + a.swing).toFixed(2)}deg) scale(1.06)`;
       raf = requestAnimationFrame(tick);
     };
     raf = requestAnimationFrame(tick);

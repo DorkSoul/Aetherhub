@@ -33,12 +33,12 @@ async function waitForQuestion(p: Page, id: string) {
   throw new Error('never asked');
 }
 
-/** The hover preview's card is turned over (its 3D turn is rotated). */
+/** The hover preview's card is turned over. */
 const previewTurned = (p: Page) =>
   p.evaluate(() => {
     const box = [...document.querySelectorAll<HTMLElement>('div')].find((d) => d.style.zIndex === '970' && d.style.position === 'fixed');
     const turn = box?.querySelector<HTMLElement>('.cardimg .turn');
-    return turn ? turn.style.transform.includes('180deg') : null;
+    return turn ? turn.dataset.turned === '1' : null;
   });
 
 test('a double-faced card shows its other side with Alt and from the card menu', async () => {
@@ -79,7 +79,7 @@ test('a double-faced card shows its other side with Alt and from the card menu',
   // the card menu turns it over on this screen; the preview follows, and Alt then shows the side that is up
   await card.click({ button: 'right' });
   await p.getByText('Look at the other side').click();
-  await expect.poll(() => card.evaluate((el) => !!el.querySelector<HTMLElement>('.cardimg .turn')?.style.transform.includes('180deg'))).toBe(true);
+  await expect.poll(() => card.evaluate((el) => el.querySelector<HTMLElement>('.cardimg .turn')?.dataset.turned === '1')).toBe(true);
   await p.mouse.move(0, 0);
   await card.hover();
   await expect.poll(() => previewTurned(p)).toBe(true);

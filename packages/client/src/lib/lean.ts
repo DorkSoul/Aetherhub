@@ -1,16 +1,14 @@
-// Things that lean towards the pointer. One listener on a root element finds the box under the pointer and sets four
-// custom properties on it (or on an inner element): `--rx` / `--ry` (degrees to turn about the horizontal / vertical
-// axis) and `--gx` / `--gy` (where the pointer is across the box, 0% … 100%). The styles decide what to do with them.
+// Where the pointer is over a box. One listener on a root element finds the box under the pointer and sets two custom
+// properties on it (or on an inner element): `--gx` / `--gy`, the pointer's place across the box, 0% … 100%. The styles
+// decide what to do with them (the light that follows the pointer over a card).
 
 export interface LeanOptions {
-  /** the most a box turns, at its edge */
-  deg: number;
   /** the element that receives the properties (default: the box itself) */
   inner?: (box: HTMLElement) => HTMLElement | null;
 }
 
-const PROPS = ['--rx', '--ry', '--gx', '--gy'];
-/** the system's reduced-motion setting: nothing leans */
+const PROPS = ['--gx', '--gy'];
+/** the system's reduced-motion setting: nothing follows the pointer */
 const reduced = typeof matchMedia !== 'undefined' ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
 
 /** Starts following the pointer over every `selector` box inside `root`; returns the function that stops it. */
@@ -36,11 +34,9 @@ export function attachLean(root: HTMLElement | Document, selector: string, opts:
     // pointer offset from the middle of the box, -1 … 1 across its drawn footprint
     let nx = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / (r.width / 2)));
     let ny = Math.max(-1, Math.min(1, (e.clientY - (r.top + r.height / 2)) / (r.height / 2)));
-    // a box that is itself turned (`data-rot`, degrees) leans about its own axes
+    // a box that is itself turned (`data-rot`, degrees): the pointer's place is measured along the box's own axes
     const rot = (Number(box.dataset.rot || 0) * Math.PI) / 180;
     if (rot) [nx, ny] = [nx * Math.cos(rot) + ny * Math.sin(rot), -nx * Math.sin(rot) + ny * Math.cos(rot)];
-    inner.style.setProperty('--ry', `${(nx * opts.deg).toFixed(2)}deg`);
-    inner.style.setProperty('--rx', `${(-ny * opts.deg).toFixed(2)}deg`);
     inner.style.setProperty('--gx', `${((nx + 1) * 50).toFixed(1)}%`);
     inner.style.setProperty('--gy', `${((ny + 1) * 50).toFixed(1)}%`);
   };

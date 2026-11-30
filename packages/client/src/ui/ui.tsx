@@ -347,6 +347,27 @@ export function CardImage({
 }) {
   const kind = back || !def ? null : turnKind(def);
   const cls = 'cardimg ' + (className || '');
+  // A double-faced card turns over in depth, but only while it turns: at rest the face showing is drawn flat, because a
+  // box that keeps a transform with depth is drawn as a picture first and scaled, which blurs it in some browsers.
+  // `rest` is the side it last settled on, `rot` the side the turning box is rotated to.
+  const side1 = face > 0 || !!flipped;
+  const [rest, setRest] = useState(side1);
+  const [rot, setRot] = useState(side1);
+  useEffect(() => {
+    if (rest === side1) return;
+    // one frame at the old angle first, so the turn has somewhere to start from
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => (r2 = requestAnimationFrame(() => setRot(side1))));
+    const t = setTimeout(() => {
+      setRot(side1);
+      setRest(side1);
+    }, 600);
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+      clearTimeout(t);
+    };
+  }, [side1, rest]);
   if (!def || back || !kind) {
     return (
       <div className={cls} style={style}>
@@ -367,10 +388,18 @@ export function CardImage({
   const meld = kind === 'meld' ? meldResult(def) : undefined;
   const backRef = meld ? `p/${meld.id}/0` : def.img[Math.max(1, face)] ?? def.img[1];
   const backDef = meld ? { ...def, name: meld.name, typeLine: meld.typeLine, manaCost: '', oracleText: '', power: undefined, toughness: undefined, img: [backRef] } : faceDef(def, Math.max(1, face));
+  if (rest === turned)
+    return (
+      <div className={cls} style={style}>
+        <div className="turn" data-turned={turned ? '1' : '0'} style={{ width: '100%', height: '100%' }}>
+          {turned ? <FaceImg def={backDef} ref_={backRef} size={size} /> : <FaceImg def={def} ref_={def.img[0]} size={size} />}
+        </div>
+      </div>
+    );
   const side: CSSProperties = { position: 'absolute', inset: 0, backfaceVisibility: 'hidden', WebkitBackfaceVisibility: 'hidden', borderRadius: 'inherit', overflow: 'hidden' };
   return (
     <div className={cls} style={{ ...style, overflow: 'visible', background: 'transparent' }}>
-      <div className="turn" style={{ position: 'relative', width: '100%', height: '100%', borderRadius: 'inherit', transformStyle: 'preserve-3d', transform: turned ? 'perspective(1400px) rotateY(180deg)' : 'perspective(1400px) rotateY(0deg)' }}>
+      <div className="turn" data-turned={turned ? '1' : '0'} style={{ position: 'relative', width: '100%', height: '100%', borderRadius: 'inherit', transformStyle: 'preserve-3d', transform: rot ? 'perspective(1400px) rotateY(180deg)' : 'perspective(1400px) rotateY(0deg)' }}>
         <div style={{ ...side, background: '#15130f' }}>
           <FaceImg def={def} ref_={def.img[0]} size={size} />
         </div>

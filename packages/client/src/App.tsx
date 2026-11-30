@@ -8,7 +8,6 @@ import { useApp } from './lib/store';
 import { socket } from './lib/ws';
 import { Login } from './screens/Login';
 import { MainMenu } from './screens/MainMenu';
-import { attachLean } from './lib/lean';
 import { Dialogs } from './ui/dialogs';
 import { ContextMenu, HoverPreview, Toasts } from './ui/ui';
 
@@ -54,7 +53,6 @@ function SocketBridge() {
 export function App() {
   const me = useApp((s) => s.me);
   // menu rows, deck tiles and deck-builder cards lean towards the pointer
-  useEffect(() => attachLean(document, '.mrow, .dcard, .dtile', { deg: 5 }), []);
   const [setup, setSetup] = useState<SetupState | null>(null);
   const [checked, setChecked] = useState(false);
 

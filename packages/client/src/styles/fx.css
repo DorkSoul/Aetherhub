@@ -345,9 +345,10 @@
   }
 }
 
-/* ------------------------------------------------------------------ everywhere: tiles that lean towards the pointer */
+/* ------------------------------------------------------------------ everywhere: tiles that rise under the pointer */
 
-/* main menu rows, deck tiles and the deck builder's cards (lib/lean.ts sets --rx / --ry) */
+/* main menu rows, deck tiles and the deck builder's cards: they move up by whole pixels and are never scaled or turned,
+   so their text and pictures stay sharp */
 .mrow,
 .dcard,
 .screen .dtile {
@@ -360,11 +361,11 @@
 @media (hover: hover) {
   .mrow:hover,
   .dcard:hover {
-    transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.015);
+    transform: translateY(-2px);
     box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 2px 0 rgba(0, 0, 0, 0.4), 0 18px 34px rgba(0, 0, 0, 0.38);
   }
   .screen .dtile:hover {
-    transform: perspective(700px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(1.04);
+    transform: translateY(-3px);
     z-index: 2;
   }
 }
