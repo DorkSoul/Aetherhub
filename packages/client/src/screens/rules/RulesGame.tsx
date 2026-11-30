@@ -1528,7 +1528,8 @@ export default function RulesGame() {
             </div>
           </div>
         );
-        const w = state?.waiting;
+        // the question on screen (one kept between its steps included), so the box keeps its size and place
+        const w = asked;
         // declaring attackers or blockers: a small box over the top opponent's hand (clear of the name panels, which are click targets), kept apart from where other questions are dragged, so the board stays clickable
         const combat = w?.kind.t === 'Attackers' || w?.kind.t === 'Blockers';
         const boxWidth = combat ? 340 : w && v && isGridPick(w, v, state.names) ? 880 : w?.kind.t === 'Mulligan' ? 880 : 420;
