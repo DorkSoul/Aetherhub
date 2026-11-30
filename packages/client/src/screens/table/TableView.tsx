@@ -1576,9 +1576,9 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
         )}
       </div>
 
-      {/* Log drawer (minimal) */}
+      {/* Log drawer (minimal). In a rules game on a desktop it opens under the status buttons, in line with the stack and messages boxes. */}
       {!detailed && logOpen && (
-        <div className="col" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', right: compact ? 8 : 12, top: TOPBAR + 8, width: compact ? 'calc(100vw - 16px)' : 380, height: 440, maxHeight: 'calc(100vh - 70px)', zIndex: 560, background: 'var(--surface3)', border: '1px solid var(--line4)', borderRadius: 12, boxShadow: '0 16px 40px rgba(0,0,0,.55)', overflow: 'hidden' }}>
+        <div className="col" onPointerDown={(e) => e.stopPropagation()} style={{ position: 'absolute', right: compact ? 8 : rules ? 14 : 12, top: rules && !compact ? 100 : TOPBAR + 8, width: compact ? 'calc(100vw - 16px)' : rules ? 400 : 380, height: 440, maxHeight: rules && !compact ? 'calc(100vh - 114px)' : 'calc(100vh - 70px)', zIndex: 560, background: 'var(--surface3)', border: '1px solid var(--line4)', borderRadius: 12, boxShadow: '0 16px 40px rgba(0,0,0,.55)', overflow: 'hidden' }}>
           <div className="row" style={{ gap: 4, padding: '9px 10px', borderBottom: '1px solid var(--line)' }}>
             <span className="grow" style={{ fontSize: 12.5, fontWeight: 600 }}>
               Log &amp; chat

@@ -1288,7 +1288,8 @@ export default function RulesGame() {
 
   const v = state?.view;
   const inPanel = detailedView && !!slot;
-  const rightEdge = !compact && !detailedView && logOpen ? 404 : 14;
+  // Minimal view on a desktop: the log opens under the status buttons, and questions move to its left.
+  const rightEdge = !compact && !detailedView && logOpen ? 424 : 14;
   const bar: React.CSSProperties = inPanel ? { display: 'flex', flexDirection: 'column', gap: 10 } : { position: 'fixed', right: rightEdge, top: 62, width: 400, maxWidth: 'calc(100vw - 28px)', maxHeight: '70vh', overflowY: 'auto', zIndex: 900, display: 'flex', flexDirection: 'column', gap: 10 };
   return (
     <>
@@ -1467,13 +1468,25 @@ export default function RulesGame() {
                 stackEmpty={stack.length === 0}
                 noteCount={noteCount}
                 open={chipOpen}
-                setOpen={setChipOpen}
-                right={rightEdge}
+                setOpen={(o) => {
+                  // one thing at a time under the buttons: the stack, the messages or the log
+                  if (o && !compact) useTable.setState({ logOpen: false });
+                  setChipOpen(o);
+                }}
+                right={14}
                 compact={compact}
                 last={
                   compact
                     ? { label: '▤', title: 'Messages', on: msgOpen, run: () => setMsgOpen(!msgOpen) }
-                    : { label: 'Log & chat', title: 'Log and chat', on: logOpen, run: () => useTable.setState({ logOpen: !logOpen }) }
+                    : {
+                        label: 'Log & chat',
+                        title: 'Log and chat',
+                        on: logOpen,
+                        run: () => {
+                          if (!logOpen) setChipOpen(null);
+                          useTable.setState({ logOpen: !logOpen });
+                        },
+                      }
                 }
               />
             )}
