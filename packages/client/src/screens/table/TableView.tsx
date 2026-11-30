@@ -919,7 +919,8 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
             )}
           </div>
         )}
-        {!detailed && (
+        {/* a rules game on a desktop has this button with its status buttons under the top bar */}
+        {!detailed && (!rules || compact) && (
           <button className={'tb sm' + (logOpen ? ' on' : '')} onClick={() => useTable.setState({ logOpen: !logOpen })} aria-pressed={logOpen}>
             Log &amp; chat
           </button>
