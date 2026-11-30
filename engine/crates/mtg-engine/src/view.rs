@@ -179,6 +179,9 @@ pub struct View {
     pub decision: Option<Decision>,
     /// Cards named by the viewer's pending question that they couldn't otherwise see (library searches, scry, surveil).
     pub decision_cards: Vec<CardView>,
+    /// The cards named by this update's `Revealed` events, face up for everybody (they may be back in a library by now).
+    #[serde(default)]
+    pub revealed: Vec<CardView>,
     /// The spell or ability the viewer's pending question belongs to (being cast or activated, or resolving).
     #[serde(default)]
     pub decision_about: Option<DecisionAbout>,
@@ -507,6 +510,7 @@ impl Game {
             over: self.over.clone(),
             decision,
             decision_cards,
+            revealed: self.revealed_shown.iter().filter_map(|id| self.card_view(*id, viewer, true)).collect(),
             decision_about,
             mana_sources,
             planar_deck: self.planar_deck.len() as u32,

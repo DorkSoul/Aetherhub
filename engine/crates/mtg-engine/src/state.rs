@@ -1184,7 +1184,9 @@ pub enum Event {
     Lost { player: PlayerId, reason: String },
     Over { result: GameResult },
     Attach { card: CardId, to: Option<CardId> },
-    Revealed { card: CardId },
+    /// `player` shows `cards` to everybody, in the order they were revealed. `kept` are the ones the effect was looking
+    /// for (the card a discover or cascade hit); empty when the effect picks none.
+    Revealed { player: PlayerId, cards: Vec<CardId>, kept: Vec<CardId> },
     Scry { player: PlayerId, n: u32, surveil: bool, bottom: u32 },
     Mana { player: PlayerId, mana: ManaType },
     Control { card: CardId, player: PlayerId },
@@ -1504,6 +1506,9 @@ pub struct Game {
     pub pending: Option<Decision>,
     pub answer: Option<Choice>,
     pub events: Vec<Event>,
+    /// The cards of the `Revealed` events handed out by the last `drain_events`: every player's view carries their faces
+    /// (`View::revealed`), wherever the cards are by then.
+    pub revealed_shown: Vec<CardId>,
     pub over: Option<GameResult>,
     pub layers_dirty: bool,
     /// While a rule is being broken: (viewer, owner, zone) of the hidden zones shown to the player breaking it (a hand or a
@@ -2311,7 +2316,30 @@ impl Game {
         self.over.is_some()
     }
     pub fn drain_events(&mut self) -> Vec<Event> {
-        std::mem::take(&mut self.events)
+        let events = std::mem::take(&mut self.events);
+        self.revealed_shown.clear();
+        for e in &events {
+            if let Event::Revealed { cards, .. } = e {
+                for c in cards {
+                    if !self.revealed_shown.contains(c) {
+                        self.revealed_shown.push(*c);
+                    }
+                }
+            }
+        }
+        events
+    }
+
+    /// `player` reveals `cards` (in this order): everybody knows them from now on and is shown them. `kept` marks the
+    /// cards the effect was looking for.
+    pub fn reveal_cards(&mut self, player: PlayerId, cards: &[CardId], kept: &[CardId]) {
+        if cards.is_empty() {
+            return;
+        }
+        for id in cards {
+            self.cards[id.0 as usize].known_to = 0xFF;
+        }
+        self.emit(Event::Revealed { player, cards: cards.to_vec(), kept: kept.to_vec() });
     }
 }
 

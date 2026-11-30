@@ -1726,3 +1726,51 @@ fn both_sides_of_a_combat_get_priority_after_blocks_when_they_can_act() {
     // ... none while passing to the end step
     assert_eq!(combat_priority_steps(0, true, Some(PassUntil::Step { turn: 1, step: End })), Vec::<Step>::new());
 }
+
+/// Discover turns cards over until it finds its card: everybody is told which cards were revealed, in order, and which
+/// one was the hit, and each player's view carries those cards face up even after the rest went back into the library.
+#[test]
+fn discover_reveals_the_cards_it_turns_over() {
+    let mut g = game();
+    g.add_card("Buried Treasure", 0, Zone::Graveyard);
+    for _ in 0..5 {
+        g.add_card("Mountain", 0, Zone::Battlefield);
+    }
+    g.add_card("Grizzly Bears", 0, Zone::Library);
+    g.add_card("Forest", 0, Zone::Library);
+    g.start_at(0, Step::Main1);
+    // its graveyard ability (whatever its index among the card's abilities)
+    let d = g.next_decision().unwrap();
+    let DecisionKind::Priority { actions, .. } = d.kind else { panic!() };
+    let act = actions.iter().position(|a| matches!(a, Action::Activate { card, .. } if g.card_name(*card) == "Buried Treasure")).expect("Buried Treasure can be activated");
+    g.apply(Choice::Priority { action: Some(act) }).unwrap();
+    g.drain_events();
+    // resolve up to the "cast it?" question
+    while let Some(d) = g.next_decision() {
+        match d.kind {
+            DecisionKind::YesNo { .. } => break,
+            _ => g.apply(Choice::Default).unwrap(),
+        }
+    }
+    let events = g.drain_events();
+    let revealed: Vec<(PlayerId, Vec<String>, Vec<String>)> = events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Revealed { player, cards, kept } => Some((*player, cards.iter().map(|c| g.def_of(*c).name.clone()).collect(), kept.iter().map(|c| g.def_of(*c).name.clone()).collect())),
+            _ => None,
+        })
+        .collect();
+    let top_first = |a: &str, b: &str| vec![a.to_string(), b.to_string()];
+    assert_eq!(revealed.len(), 1, "one reveal: {revealed:?}");
+    assert_eq!(revealed[0].0, 0);
+    assert!(revealed[0].1 == top_first("Forest", "Grizzly Bears") || revealed[0].1 == top_first("Grizzly Bears", "Forest") && revealed[0].1.len() == 2, "{revealed:?}");
+    assert_eq!(revealed[0].2, vec!["Grizzly Bears".to_string()]);
+    // the opponent's view shows both cards, the Forest too (it is back in the library)
+    let v = g.view_for(1);
+    let mut names: Vec<String> = v.revealed.iter().map(|c| c.name.clone()).collect();
+    names.sort();
+    assert_eq!(names, vec!["Forest".to_string(), "Grizzly Bears".to_string()]);
+    // the next update no longer carries them
+    g.drain_events();
+    assert!(g.view_for(1).revealed.is_empty());
+}

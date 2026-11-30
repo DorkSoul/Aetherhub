@@ -7982,6 +7982,7 @@ self.pending = Some(Decision {
                     ctx.item.remembered.push(Obj::card(id));
                 }
                 "reveal" => {
+                    self.reveal_cards(p, &[id], &[]);
                     ctx.item.remembered.push(Obj::card(id));
                 }
                 "tap" => {

@@ -230,6 +230,7 @@ impl Game {
             pending: None,
             answer: None,
             events: vec![],
+            revealed_shown: vec![],
             over: None,
             layers_dirty: true,
             edit_shown: vec![],

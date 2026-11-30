@@ -54,7 +54,7 @@ export const counterName = (k: string) => COUNTER_NAMES[k] ?? k.replace(/([a-z])
  */
 export function describeFrame(events: Ev[], view: View, prev: View | null, ctx: LogContext): string[] {
   const owners = (ctx.owners ??= new Map());
-  for (const c of [...(prev?.cards ?? []), ...view.cards]) {
+  for (const c of [...(prev?.cards ?? []), ...view.cards, ...(view.revealed ?? [])]) {
     if (c.name) ctx.known.set(c.id, c.name);
     owners.set(c.id, c.owner);
   }
@@ -378,7 +378,11 @@ function eventLine(e: Ev, card: (id: number) => string, who: (p: number) => stri
     case 'Scry': return e.surveil ? `${who(e.player)} surveils ${e.n} (${e.bottom} into the graveyard)` : `${who(e.player)} scries ${e.n} (${e.bottom} to the bottom)`;
     case 'Attach': return e.to !== null ? `${card(e.card)} is attached to ${card(e.to)}` : null;
     case 'Unattached': return `${card(e.card)} becomes unattached from ${card(e.from)}`;
-    case 'Revealed': return `${card(e.card)} is revealed`;
+    case 'Revealed': {
+      if (!e.cards.length) return null;
+      const kept = e.kept.length && e.kept.length < e.cards.length ? ` (${list(e.kept.map(card))} ${e.kept.length === 1 ? 'is' : 'are'} the one${e.kept.length === 1 ? '' : 's'} found)` : '';
+      return `${who(e.player)} reveals ${list(e.cards.map(card))}${kept}`;
+    }
     case 'Control': return `${who(e.player)} gains control of ${card(e.card)}`;
     case 'ControlLost': return `${card(e.card)} changes control from ${who(e.from)} to ${who(e.to)}`;
     case 'Transformed': return `${card(e.card)} transforms`;

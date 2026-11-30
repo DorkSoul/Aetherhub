@@ -6,13 +6,13 @@ import { DUNGEONS, type rules as R } from '@aetherhub/shared';
 import { api, ApiError } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { askConfirm, askText } from '../../ui/dialogs';
-import { Chevron, useCompact, useMenu, type MenuItem } from '../../ui/ui';
+import { CardImage, Chevron, previewProps, useCompact, useMenu, type MenuItem } from '../../ui/ui';
 import { RichLabel } from './mana';
 import { AfterGameButtons } from '../afterGame';
 import { unmarkDragged } from '../table/flights';
 import { resetTable, useTable } from '../table/store';
 import { TableView } from '../table/TableView';
-import { isGridPick, PromptPanel } from './RulesPrompts';
+import { defOf, isGridPick, PromptPanel } from './RulesPrompts';
 import { describeFrame } from './rulesLog';
 import { AUTO_SLOT, counterKindOf, tapChoices, frameDelay, gestureOption, isPermanentCard, layoutBoard, logViews, markTightPiles, onlyUntaps, optionsOf, PHASE_INDEX, PILE_DX, PHASE_STEP, type Pile, sides, stepIndex, toGameView, type Placed, type Remembered, type RView } from './rulesView';
 
@@ -240,6 +240,71 @@ function StatusChips({ priority, stackCount, stackEmpty, noteCount, open, setOpe
   );
 }
 
+/** Cards a player has just revealed to everybody (a discover or cascade turning cards over, a revealed top card, a
+ *  searched-for card that is shown): one group per revealing player, the cards the effect was looking for marked. */
+interface RevealShown {
+  key: number;
+  groups: { player: number; cards: R.CardView[]; kept: number[] }[];
+}
+
+/** The cards of a frame's `Revealed` events, with their faces from the frame's view. */
+function revealsOf(events: R.Event[], view: RView, key: number): RevealShown | null {
+  const groups: RevealShown['groups'] = [];
+  for (const e of events) {
+    if (e.t !== 'Revealed') continue;
+    const cards = e.cards.map((id) => (view.revealed ?? []).find((c) => c.id === id) ?? view.cards.find((c) => c.id === id)).filter((c): c is R.CardView => !!c && !!c.name);
+    if (!cards.length) continue;
+    const g = groups.find((x) => x.player === e.player);
+    if (g) {
+      g.cards.push(...cards.filter((c) => !g.cards.some((x) => x.id === c.id)));
+      g.kept.push(...e.kept);
+    } else groups.push({ player: e.player, cards, kept: [...e.kept] });
+  }
+  return groups.length ? { key, groups } : null;
+}
+
+/** Shows revealed cards over the table without taking the game's attention: it never blocks a click outside itself,
+ *  closes by itself (not while the pointer is on it) and gives way to a newer reveal. */
+function RevealBox({ data, names, images, onClose }: { data: RevealShown; names: string[]; images: Record<string, string>; onClose: () => void }) {
+  const [held, setHeld] = useState(false);
+  const count = data.groups.reduce((n, g) => n + g.cards.length, 0);
+  useEffect(() => {
+    if (held) return;
+    const t = setTimeout(onClose, 6000 + Math.min(count, 12) * 600);
+    return () => clearTimeout(t);
+  }, [data.key, held, count, onClose]);
+  return (
+    <div className="floatbox" data-reveal-box onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} style={{ position: 'fixed', left: '50%', top: 60, transform: 'translateX(-50%)', zIndex: 880, width: 'max-content', maxWidth: 'min(900px, calc(100vw - 24px))', maxHeight: '62vh', overflowY: 'auto', background: 'var(--surface3)', border: '1px solid var(--line4)', borderRadius: 12, boxShadow: 'var(--shadow)', padding: '10px 12px 12px' }}>
+      {data.groups.map((g, i) => (
+        <div key={g.player} style={{ marginTop: i ? 10 : 0 }}>
+          <div className="row" style={{ marginBottom: 8, gap: 8 }}>
+            <span className="grow" style={{ fontSize: 13, fontWeight: 600 }}>
+              {names[g.player] ?? 'A player'} reveals {g.cards.length === 1 ? 'a card' : `${g.cards.length} cards`}
+            </span>
+            {i === 0 && (
+              <button className="mbtn" onClick={onClose} aria-label="Close">
+                ✕
+              </button>
+            )}
+          </div>
+          <div className="row" style={{ gap: 8, flexWrap: 'wrap', alignItems: 'flex-start' }}>
+            {g.cards.map((c) => {
+              const def = defOf(c, images[c.name], images['@back:' + c.name]);
+              const kept = g.kept.includes(c.id) && g.kept.length < g.cards.length;
+              return (
+                <div key={c.id} {...previewProps(def, undefined, 0, 'o:' + c.id)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4, padding: 3, borderRadius: 9, outline: kept ? '2px solid var(--acc)' : '2px solid transparent', background: kept ? 'rgba(var(--acc-rgb),.14)' : undefined, opacity: g.kept.length && !kept && g.kept.length < g.cards.length ? 0.72 : 1 }}>
+                  <CardImage def={def} style={{ width: 100, height: 140, borderRadius: 6 }} />
+                  {kept && <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--acc-tx)' }}>Found</span>}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 /** What the rules engine can't do with a deck: cards it has no definition for (left out of the game) and, in a Commander game, a missing commander. */
 
 
@@ -271,6 +336,8 @@ export default function RulesGame() {
   const autoSort = useApp((s) => s.me?.prefs.autoSort ?? false);
   const [msgOpen, setMsgOpen] = useState(false);
   const [chipOpen, setChipOpen] = useState<'stack' | 'notes' | null>(null);
+  const [reveal, setReveal] = useState<RevealShown | null>(null);
+  const closeReveal = useCallback(() => setReveal(null), []);
   /** Phones: the prompt box covers the opponent's board, so it can be tucked away (until the next prompt). */
   const [promptHidden, setPromptHidden] = useState(false);
   /** breaking the rules: the board a token is being created on */
@@ -381,6 +448,7 @@ export default function RulesGame() {
     queue.current = [];
     shownRef.current = null;
     setShown(null);
+    setReveal(null);
     imgs.current = {};
     placed.current.clear();
     optimistic.current.clear();
@@ -493,6 +561,8 @@ export default function RulesGame() {
       const prev = shownRef.current;
       shownRef.current = next;
       setShown(next);
+      const rv = revealsOf(next.events, next.view, logSeq.current);
+      if (rv) setReveal(rv);
       // never skip a step; a long backlog just plays a little quicker. The player's own action shows at once; with
       // "slow down other players' actions" on, every other frame waits exactly that long (one action at a time).
       const backlog = queue.current.length;
@@ -1524,6 +1594,7 @@ export default function RulesGame() {
           </>
         );
       })()}
+      {reveal && state && <RevealBox data={reveal} names={state.names} images={state.images ?? {}} onClose={closeReveal} />}
     </>
   );
 }

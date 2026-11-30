@@ -606,7 +606,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
   const imagesOf = (views: R.View[]): Record<string, string> => {
     const out: Record<string, string> = {};
     for (const v of views)
-      for (const c of [...v.cards, ...v.decision_cards]) {
+      for (const c of [...v.cards, ...v.decision_cards, ...(v.revealed ?? [])]) {
         if (c.face_down && c.name === 'Face-down creature') continue;
         if (c.art_token ?? c.token) {
           const key = tokenKey(c);

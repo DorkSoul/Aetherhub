@@ -4479,7 +4479,7 @@ impl Game {
                 }
                 Exec::Done
             }
-            Effect::SearchLibrary { who, filter, n, to, shuffle, tapped, reveal: _, under_your_control, under_control_of, by_owner, instead, graveyard_too } => {
+            Effect::SearchLibrary { who, filter, n, to, shuffle, tapped, reveal, under_your_control, under_control_of, by_owner, instead, graveyard_too } => {
                 let under_your_control_flag = *under_your_control || under_control_of.is_some();
                 let enter_ctl = under_control_of.as_ref().and_then(|s| { let c = self.evalctx(ctx); self.sel_players(s, &c).first().copied() }).unwrap_or(controller);
                 if let Some(Sub::Search { player, found, to, shuffle, tapped }) = ctx.sub.clone() {
@@ -4489,6 +4489,11 @@ impl Game {
                     if let Some(Choice::Pick { indices }) = ans {
                         let chosen: Vec<CardId> = indices.iter().filter_map(|i| found.get(*i).copied()).collect();
                         ctx.remembered = chosen.iter().map(|c| Obj::card(*c)).collect();
+                        // "reveal it": a card that goes somewhere hidden is shown to everybody first
+                        if *reveal && matches!(to, Zone::Hand | Zone::Library) {
+                            let hidden: Vec<CardId> = chosen.iter().copied().filter(|c| self.cards[c.0 as usize].zone == Zone::Library).collect();
+                            self.reveal_cards(player, &hidden, &[]);
+                        }
                         // a card taken from the graveyard means the library wasn't searched, so it isn't shuffled
                         if *graveyard_too && !chosen.is_empty() && chosen.iter().all(|c| self.cards[c.0 as usize].zone == Zone::Graveyard) {
                             skip_shuffle = true;
@@ -6035,9 +6040,7 @@ impl Game {
                     let c = ec!();
                     self.sel_cards(what, &c)
                 };
-                for id in cs {
-                    self.cards[id.0 as usize].known_to = 0xFF;
-                }
+                self.reveal_cards(controller, &cs, &[]);
                 Exec::Done
             }
             Effect::LoseGame { who } => {
@@ -6440,13 +6443,9 @@ impl Game {
                 };
                 let mut out: Vec<Obj> = vec![];
                 for p in ps {
-                    let lib = &self.players[p as usize].library;
-                    out.extend(lib.iter().rev().take(k).map(|c| Obj::card(*c)));
-                }
-                for o in &out {
-                    if let Obj::Card { id } = o {
-                        self.cards[id.0 as usize].known_to = 0xFF;
-                    }
+                    let top: Vec<CardId> = self.players[p as usize].library.iter().rev().take(k).copied().collect();
+                    self.reveal_cards(p, &top, &[]);
+                    out.extend(top.into_iter().map(Obj::card));
                 }
                 ctx.remembered = out;
                 Exec::Done
@@ -7570,6 +7569,8 @@ impl Game {
                 for p in order {
                     let Some(&top) = self.players[p as usize].library.last() else { continue };
                     let hit = done.iter().any(|(q, n)| *q == p && *n == self.def_of(top).name);
+                    let kept: Vec<CardId> = if hit { vec![top] } else { vec![] };
+                    self.reveal_cards(p, &[top], &kept);
                     if hit {
                         self.move_card(top, Zone::Hand, Default::default());
                     } else {
@@ -9841,6 +9842,7 @@ impl Game {
                     for &id in &top {
                         self.log(format!("Player {} reveals {}", p, self.def_of(id).name));
                     }
+                    self.reveal_cards(p, &top, &[]);
                     revealed.extend(top.into_iter().map(Obj::card));
                 }
                 ctx.remembered = revealed;
@@ -9910,6 +9912,9 @@ impl Game {
                         }
                     }
                     let revealed = self.players[p as usize].library.last().copied();
+                    if let Some(top) = revealed {
+                        self.reveal_cards(p, &[top], &[]);
+                    }
                     self.emit(Event::Explored { card: id, revealed });
                     if let Some(&top) = self.players[p as usize].library.last() {
                         if self.cards[top.0 as usize].cur.types.has(CardType::Land) {
@@ -10352,6 +10357,12 @@ impl Game {
                     self.cards[source.0 as usize].chosen_player = Some(opp);
                     let mine = self.players[controller as usize].library.last().copied();
                     let theirs = self.players[opp as usize].library.last().copied();
+                    if let Some(c) = mine {
+                        self.reveal_cards(controller, &[c], &[]);
+                    }
+                    if let Some(c) = theirs {
+                        self.reveal_cards(opp, &[c], &[]);
+                    }
                     let mv = |g: &Game, c: Option<CardId>| c.map_or(-1, |c| g.def_of(c).mana_value as i32);
                     let (a, b) = (mv(self, mine), mv(self, theirs));
                     self.log(format!("clash: {} vs {}", a, b));
@@ -11925,6 +11936,8 @@ impl Game {
                 for p in ps {
                     let mut found: Vec<CardId> = vec![];
                     let mut others: Vec<CardId> = vec![];
+                    // every card turned over, in order
+                    let mut turned: Vec<CardId> = vec![];
                     // several cards put onto the battlefield by one reveal enter simultaneously and see each other enter (Empty the Laboratory)
                     let defer_reveal = *to == Zone::Battlefield && k > 1 && self.defer_events.is_none();
                     if defer_reveal {
@@ -11933,6 +11946,7 @@ impl Game {
                     while (found.len() as i32) < k {
                         // the card leaves the library list but is still "in the library" until it is moved on below
                         let Some(top) = self.players[p as usize].library.pop() else { break };
+                        turned.push(top);
                         if self.matches_card(filter, top, source, controller) {
                             if *rest == Zone::Exile {
                                 self.zone_batch.clear();
@@ -11950,6 +11964,7 @@ impl Game {
                     if defer_reveal {
                         self.flush_deferred_events();
                     }
+                    self.reveal_cards(p, &turned, &found);
                     self.last_reveal_count.set(self.last_reveal_count.get() + (found.len() + others.len()) as i32);
                     // the rest: the bottom of the library (random order if asked), or another zone
                     if *found_to_bottom {

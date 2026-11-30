@@ -19,6 +19,10 @@ decision: Decision | null,
  */
 decision_cards: Array<CardView>, 
 /**
+ * The cards named by this update's `Revealed` events, face up for everybody (they may be back in a library by now).
+ */
+revealed: Array<CardView>, 
+/**
  * The spell or ability the viewer's pending question belongs to (being cast or activated, or resolving).
  */
 decision_about: DecisionAbout | null, 

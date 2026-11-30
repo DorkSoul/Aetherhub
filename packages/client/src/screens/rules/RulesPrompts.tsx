@@ -33,7 +33,7 @@ export function resolveOpt(o: Opt, v: RView, names: string[]): Resolved {
 const onTable = (c: RCard | undefined, me: number): boolean => !!c && (c.zone === 'Battlefield' || (c.zone === 'Hand' && c.owner === me));
 
 /** `back`: the other face's picture of a double-faced card (the image map's `@back:` entry). */
-function defOf(c: RCard, img?: string, back?: string): CardDef {
+export function defOf(c: RCard, img?: string, back?: string): CardDef {
   return {
     key: 'o:' + c.id, name: c.name, layout: 'normal', manaCost: c.cost, cmc: c.mana_value, typeLine: c.types, oracleText: c.text, colors: [], colorIdentity: [], img: img ? (back ? [img, back] : [img]) : [],
     power: c.base_power !== null ? String(c.base_power) : undefined, toughness: c.base_toughness !== null ? String(c.base_toughness) : undefined,
