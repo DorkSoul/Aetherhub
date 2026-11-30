@@ -244,6 +244,8 @@ function StatusChips({ priority, stackCount, stackEmpty, noteCount, open, setOpe
  *  searched-for card that is shown): one group per revealing player, the cards the effect was looking for marked. */
 interface RevealShown {
   key: number;
+  /** the spell or ability on the stack that revealed them (the top one then), if any: the box stays while it resolves */
+  item: number | null;
   groups: { player: number; cards: R.CardView[]; kept: number[] }[];
 }
 
@@ -260,19 +262,23 @@ function revealsOf(events: R.Event[], view: RView, key: number): RevealShown | n
       g.kept.push(...e.kept);
     } else groups.push({ player: e.player, cards, kept: [...e.kept] });
   }
-  return groups.length ? { key, groups } : null;
+  return groups.length ? { key, item: view.stack.at(-1)?.id ?? null, groups } : null;
 }
 
-/** Shows revealed cards over the table without taking the game's attention: it never blocks a click outside itself,
- *  closes by itself (not while the pointer is on it) and gives way to a newer reveal. */
-function RevealBox({ data, names, images, onClose }: { data: RevealShown; names: string[]; images: Record<string, string>; onClose: () => void }) {
+/** Shows revealed cards over the table without taking the game's attention: it never blocks a click outside itself and
+ *  gives way to a newer reveal. It stays for as long as the effect that revealed the cards is still being carried out
+ *  (`done` false), and after that long enough to be read; it never closes while the pointer is on it. */
+function RevealBox({ data, done, names, images, onClose }: { data: RevealShown; done: boolean; names: string[]; images: Record<string, string>; onClose: () => void }) {
   const [held, setHeld] = useState(false);
   const count = data.groups.reduce((n, g) => n + g.cards.length, 0);
+  const since = useRef({ key: data.key, at: Date.now() });
+  if (since.current.key !== data.key) since.current = { key: data.key, at: Date.now() };
   useEffect(() => {
-    if (held) return;
-    const t = setTimeout(onClose, 6000 + Math.min(count, 12) * 600);
+    if (held || !done) return;
+    const readable = since.current.at + 6000 + Math.min(count, 12) * 600;
+    const t = setTimeout(onClose, Math.max(2000, readable - Date.now()));
     return () => clearTimeout(t);
-  }, [data.key, held, count, onClose]);
+  }, [data.key, held, done, count, onClose]);
   return (
     <div className="floatbox" data-reveal-box onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} style={{ position: 'fixed', left: '50%', top: 60, transform: 'translateX(-50%)', zIndex: 880, width: 'max-content', maxWidth: 'min(900px, calc(100vw - 24px))', maxHeight: '62vh', overflowY: 'auto', background: 'var(--surface3)', border: '1px solid var(--line4)', borderRadius: 12, boxShadow: 'var(--shadow)', padding: '10px 12px 12px' }}>
       {data.groups.map((g, i) => (
@@ -1594,7 +1600,7 @@ export default function RulesGame() {
           </>
         );
       })()}
-      {reveal && state && <RevealBox data={reveal} names={state.names} images={state.images ?? {}} onClose={closeReveal} />}
+      {reveal && state && <RevealBox data={reveal} done={reveal.item === null || !(shown?.view.stack ?? []).some((it) => it.id === reveal.item)} names={state.names} images={state.images ?? {}} onClose={closeReveal} />}
     </>
   );
 }
