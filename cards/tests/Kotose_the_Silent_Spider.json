@@ -30,7 +30,7 @@
    }
   ],
   "steps": [
-   {
+   {"tap_for_mana": "Island"}, {"tap_for_mana": "Swamp"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Plains"}, {"tap_for_mana": "Forest"}, {
     "cast": "Kotose, the Silent Spider"
    },
    {
@@ -107,7 +107,7 @@
    }
   ],
   "steps": [
-   {
+   {"tap_for_mana": "Island"}, {"tap_for_mana": "Swamp"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Plains"}, {"tap_for_mana": "Forest"}, {
     "cast": "Kotose, the Silent Spider"
    },
    {

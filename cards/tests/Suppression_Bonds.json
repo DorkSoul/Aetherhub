@@ -87,7 +87,7 @@
       {}
     ],
     "steps": [
-      { "cast": "Suppression Bonds", "targets": ["Sol Ring"] },
+      {"tap_for_mana": "Plains"}, {"tap_for_mana": "Plains"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, { "cast": "Suppression Bonds", "targets": ["Sol Ring"] },
       { "resolve": true },
       { "cast": "Mind Stone", "illegal": true }
     ],

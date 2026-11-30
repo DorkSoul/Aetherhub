@@ -29,7 +29,7 @@
     "expect": { "players": [ {}, { "life": 17 } ] } },
   { "name": "enchanted Sol Ring can't tap for mana (Mind Stone stays uncastable)",
     "players": [ { "hand": ["Stasis Cocoon", "Mind Stone"], "battlefield": ["Plains", "Plains", "Sol Ring"] }, {} ],
-    "steps": [ { "cast": "Stasis Cocoon", "targets": ["Sol Ring"] }, { "resolve": true },
+    "steps": [ {"tap_for_mana": "Plains"}, {"tap_for_mana": "Plains"}, { "cast": "Stasis Cocoon", "targets": ["Sol Ring"] }, { "resolve": true },
                { "cast": "Mind Stone", "illegal": true } ],
     "expect": { "players": [ { "hand": ["Mind Stone"] }, {} ] } },
   { "name": "ruling: an activated ability with a sacrifice cost (colon in its text) cannot be activated on the enchanted artifact",

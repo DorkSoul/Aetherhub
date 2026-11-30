@@ -15,7 +15,7 @@
       {}
     ],
     "steps": [
-      {
+      {"tap_for_mana": "Forest"}, {"tap_for_mana": "Forest"}, {
         "cast": "Collector Ouphe"
       },
       {

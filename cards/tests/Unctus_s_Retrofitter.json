@@ -102,7 +102,7 @@
       {}
     ],
     "steps": [
-      { "cast": "Unctus's Retrofitter" },
+      {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, { "cast": "Unctus's Retrofitter" },
       { "resolve": true, "answers": ["Sol Ring"] },
       { "resolve": true },
       { "attack": [ { "card": "Sol Ring", "at": "p1" } ] },

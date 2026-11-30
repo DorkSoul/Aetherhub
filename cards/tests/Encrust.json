@@ -6,7 +6,7 @@
       {}
     ],
     "steps": [
-      { "cast": "Encrust", "targets": ["Sol Ring"] },
+      {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, { "cast": "Encrust", "targets": ["Sol Ring"] },
       { "resolve": true },
       { "tap_for_mana": "Sol Ring", "illegal": true }
     ],

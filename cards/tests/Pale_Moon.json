@@ -80,7 +80,7 @@
       {}
     ],
     "steps": [
-      {"cast": "Pale Moon"},
+      {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"cast": "Pale Moon"},
       {"resolve": true},
       {"tap_for_mana": "Ancient Tomb"}
     ],

@@ -83,7 +83,7 @@
       {}
     ],
     "steps": [
-      { "cast": "Mightstone's Animation", "targets": ["Sol Ring"] },
+      {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, { "cast": "Mightstone's Animation", "targets": ["Sol Ring"] },
       { "resolve": true },
       { "resolve": true },
       { "attack": [{ "card": "Sol Ring", "at": "p1" }] },

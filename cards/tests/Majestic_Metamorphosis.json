@@ -132,7 +132,7 @@
    { "hand": ["Majestic Metamorphosis"], "battlefield": ["Island", "Island", "Island", "Sol Ring"] },
    {}
   ],
-  "steps": [ { "cast": "Majestic Metamorphosis", "targets": ["Sol Ring"] }, { "resolve": true }, { "tap_for_mana": "Sol Ring" } ],
+  "steps": [ {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, { "cast": "Majestic Metamorphosis", "targets": ["Sol Ring"] }, { "resolve": true }, { "tap_for_mana": "Sol Ring" } ],
   "expect": { "tapped": { "Sol Ring": true } }
  }
 ]

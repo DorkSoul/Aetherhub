@@ -79,7 +79,7 @@
       {}
     ],
     "steps": [
-      { "cast": "Animate Artifact", "targets": ["Thran Dynamo"] },
+      {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, {"tap_for_mana": "Island"}, { "cast": "Animate Artifact", "targets": ["Thran Dynamo"] },
       { "resolve": true },
       { "attack": [{ "card": "Thran Dynamo", "at": "p1" }] },
       { "advance_to": "Main2" }

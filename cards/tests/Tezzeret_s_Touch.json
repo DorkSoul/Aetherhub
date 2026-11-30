@@ -111,7 +111,7 @@
    {}
   ],
   "steps": [
-   { "cast": "Tezzeret's Touch", "targets": ["Sol Ring"] },
+   {"tap_for_mana": "Island"}, {"tap_for_mana": "Swamp"}, {"tap_for_mana": "Plains"}, { "cast": "Tezzeret's Touch", "targets": ["Sol Ring"] },
    { "resolve": true },
    { "attack": [ { "card": "Sol Ring", "at": "p1" } ] },
    { "advance_to": "Main2" }

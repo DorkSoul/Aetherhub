@@ -160,7 +160,7 @@
    {}
   ],
   "steps": [
-   { "cast": "Depthshaker Titan" },
+   {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, { "cast": "Depthshaker Titan" },
    { "resolve": true, "targets": ["Sol Ring"] },
    { "resolve": true },
    { "attack": [ { "card": "Sol Ring", "at": "p1" } ] },

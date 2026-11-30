@@ -116,7 +116,7 @@
    }
   ],
   "steps": [
-   {
+   {"tap_for_mana": "Mountain"}, {"tap_for_mana": "Mountain"}, {
     "cast": "Yotia Declares War"
    },
    {
