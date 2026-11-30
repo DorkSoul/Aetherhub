@@ -39,7 +39,8 @@
           },
           "to": "Battlefield",
           "rest": "Hand",
-          "must": true
+          "must": true,
+          "reveal": "All"
         }
       ]
     }

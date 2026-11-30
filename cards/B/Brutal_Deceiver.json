@@ -16,7 +16,7 @@
       "cost": [ { "type": "Mana", "cost": "{2}" } ],
       "limit_per_turn": 1,
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": {}, "take": 1, "must": true, "to": "Exile", "rest": "Library" },
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": {}, "take": 1, "must": true, "to": "Exile", "rest": "Library" },
         {
           "type": "If",
           "cond": { "type": "RememberedIs", "filter": { "types": ["Land"] } },

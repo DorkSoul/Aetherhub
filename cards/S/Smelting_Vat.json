@@ -158,7 +158,8 @@
           "take": 0,
           "rest": "Library",
           "random_rest": true,
-          "filter": {}
+          "filter": {},
+          "reveal": "All"
         }
       ]
     }

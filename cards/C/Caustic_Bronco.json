@@ -37,7 +37,8 @@
           "all": true,
           "rest": "Library",
           "to": "Hand",
-          "filter": {}
+          "filter": {},
+          "reveal": "All"
         },
         {
           "type": "If",

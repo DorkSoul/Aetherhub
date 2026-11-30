@@ -9,7 +9,7 @@
   "keywords": ["Menace"],
   "abilities": [
     { "type": "Triggered", "trigger": { "type": "EntersBattlefield", "filter": { "this": true } },
-      "effects": [{ "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 },
+      "effects": [{ "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 },
         "filter": { "any_of": [{ "subtypes": ["Elf"] }, { "subtypes": ["Warrior"] }, { "subtypes": ["Tyvar"] }] },
         "take": 1, "rest": "Library", "random_rest": true }] }
   ],

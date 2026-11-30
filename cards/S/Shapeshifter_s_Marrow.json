@@ -31,7 +31,8 @@
           "to": "Graveyard",
           "rest": "Library",
           "keep_on_top": true,
-          "must": true
+          "must": true,
+          "reveal": "All"
         },
         {
           "type": "If",

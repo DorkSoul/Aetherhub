@@ -25,7 +25,7 @@
    },
    "effects": [
     {
-     "type": "LookAtTop",
+     "type": "LookAtTop", "reveal": "Taken",
      "who": {
       "type": "You"
      },

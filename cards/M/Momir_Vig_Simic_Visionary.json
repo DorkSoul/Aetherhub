@@ -20,7 +20,7 @@
       "type": "Triggered",
       "trigger": { "type": "SpellCast", "by": "You", "filter": { "types": ["Creature"], "colors": ["U"] } },
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": { "types": ["Creature"] }, "take": 1, "rest": "Library", "keep_on_top": true }
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": { "types": ["Creature"] }, "take": 1, "rest": "Library", "keep_on_top": true }
       ]
     }
   ],

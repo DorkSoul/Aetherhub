@@ -30,7 +30,8 @@
           "all": true,
           "take": 1,
           "to": "Hand",
-          "rest": "Library"
+          "rest": "Library",
+          "reveal": "All"
         },
         {
           "type": "LoseLife",

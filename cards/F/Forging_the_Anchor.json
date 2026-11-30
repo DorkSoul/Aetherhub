@@ -4,7 +4,7 @@
   "types": ["Sorcery"],
   "abilities": [
     { "type": "Spell", "effects": [
-      { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 },
+      { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 },
         "filter": { "types": ["Artifact"] }, "take": 5, "rest": "Library", "random_rest": true }
     ] }
   ],

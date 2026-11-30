@@ -6,7 +6,7 @@
   "abilities": [
     { "type": "Saga", "chapters": [
       { "numbers": [1, 2],
-        "effects": [ { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "take": 1, "must": false,
+        "effects": [ { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "take": 1, "must": false,
           "filter": { "types": ["Artifact"] }, "to": "Hand", "rest": "Library", "random_rest": true } ] },
       { "numbers": [3],
         "effects": [ { "type": "Animate",

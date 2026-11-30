@@ -8,7 +8,7 @@
     { "type": "Triggered",
       "trigger": { "type": "BeginningOfStep", "step": "Upkeep", "whose": "You" },
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 },
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 },
           "filter": { "types": ["Creature"], "chosen_type": true }, "rest": "Library", "take": 1, "keep_on_top": true }
       ] }
   ],

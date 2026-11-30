@@ -40,7 +40,8 @@
             "chosen_type": true
           },
           "rest": "Library",
-          "take": 4
+          "take": 4,
+          "reveal": "All"
         }
       ]
     },

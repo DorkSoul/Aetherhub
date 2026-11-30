@@ -292,6 +292,8 @@ impl Game {
             DecisionKind::Bottom { hand, n } => Choice::Bottom { cards: hand.iter().rev().take(*n as usize).copied().collect() },
             DecisionKind::Priority { .. } => Choice::Priority { action: None },
             DecisionKind::Pick { purpose: PickPurpose::Proliferate, options, .. } => Choice::Pick { indices: (0..options.len()).collect() },
+            // opening-hand reveals (the Chancellors) are taken unless the player says otherwise
+            DecisionKind::Pick { prompt, options, .. } if prompt.starts_with("You may reveal these cards from your opening hand") => Choice::Pick { indices: (0..options.len()).collect() },
             DecisionKind::Pick { purpose: PickPurpose::ModeRepeat, min, options, .. } if !options.is_empty() => Choice::Pick { indices: (0..*min as usize).map(|i| i % options.len()).collect() },
             DecisionKind::Pick { min, options, .. } => Choice::Pick { indices: (0..(*min as usize).min(options.len())).collect() },
             DecisionKind::Number { min, .. } => Choice::Number { n: *min },
@@ -372,7 +374,7 @@ impl Game {
                 let n = self.players.len();
                 if idx >= n {
                     // everyone kept
-                    self.run = Run::PreGame { stage: PreGame::Begin { idx: 0 } };
+                    self.run = Run::PreGame { stage: PreGame::Reveal { idx: 0 } };
                     return Flow::Continue;
                 }
                 // order: starting from the first player
@@ -561,6 +563,44 @@ impl Game {
                 self.run = Run::PreGame { stage: PreGame::Powder { idx } };
                 Flow::Wait
             }
+            PreGame::Reveal { idx } => {
+                let n = self.players.len();
+                if idx >= n {
+                    self.run = Run::PreGame { stage: PreGame::Begin { idx: 0 } };
+                    return Flow::Continue;
+                }
+                let p = ((self.first_player as usize + idx) % n) as PlayerId;
+                let can: Vec<CardId> = self.players[p as usize].hand.iter().copied().filter(|c| self.db.def(self.cards[c.0 as usize].def).abilities.iter().any(|a| matches!(a, Ability::OpeningHandReveal { .. }))).collect();
+                if can.is_empty() {
+                    self.run = Run::PreGame { stage: PreGame::Reveal { idx: idx + 1 } };
+                    return Flow::Continue;
+                }
+                if let Some(ans) = self.answer.take() {
+                    let chosen: Vec<CardId> = match ans {
+                        Choice::Pick { indices } => indices.iter().filter_map(|i| can.get(*i).copied()).collect(),
+                        _ => vec![],
+                    };
+                    self.reveal_cards(p, &chosen, &[]);
+                    self.opening_revealed.extend(chosen);
+                    self.run = Run::PreGame { stage: PreGame::Reveal { idx: idx + 1 } };
+                    return Flow::Continue;
+                }
+                self.pending = Some(Decision {
+                    player: p,
+                    kind: DecisionKind::Pick {
+                        prompt: "You may reveal these cards from your opening hand: choose the ones to reveal".into(),
+                        source: None,
+                        options: can.iter().map(|c| Opt::Obj { obj: Obj::card(*c) }).collect(),
+                        min: 0,
+                        max: can.len() as u8,
+                        cancellable: false,
+                        hidden: false,
+                        purpose: PickPurpose::Generic,
+                    },
+                });
+                self.run = Run::PreGame { stage: PreGame::Reveal { idx } };
+                Flow::Wait
+            }
             PreGame::Begin { idx } => {
                 let n = self.players.len();
                 if idx >= n {
@@ -684,6 +724,7 @@ impl Game {
             PreGame::Sideboard { idx, .. } | PreGame::SideboardPick { idx, .. } => (idx, idx, PreGame::Sideboard { idx: idx + 1, k: 0 }),
             PreGame::Color { idx } => (idx, idx, PreGame::Color { idx: idx + 1 }),
             PreGame::Mulligan { idx } | PreGame::Powder { idx } | PreGame::Bottom { idx, .. } | PreGame::Scry { idx } => (idx, in_turn_order(idx), PreGame::Mulligan { idx: idx + 1 }),
+            PreGame::Reveal { idx } => (idx, in_turn_order(idx), PreGame::Reveal { idx: idx + 1 }),
             PreGame::Begin { idx } | PreGame::BeginExile { idx } => (idx, in_turn_order(idx), PreGame::Begin { idx: idx + 1 }),
         };
         // past the last seat the stage itself moves on to the next one
@@ -759,6 +800,8 @@ impl Game {
                 .hand
                 .iter()
                 .copied()
+                // asked before the game (`PreGame::Reveal`): only the cards the player chose to reveal; without that question, all of them
+                .filter(|c| auto_luck || self.opening_revealed.contains(c))
                 .filter_map(|c| self.db.def(self.cards[c.0 as usize].def).abilities.iter().find_map(|a| if let Ability::OpeningHandReveal { effects, main_phase } = a { Some((c, effects.clone(), *main_phase)) } else { None }))
                 .collect();
             for (c, effects, main_phase) in revealed {
@@ -2618,8 +2661,43 @@ impl Game {
     }
 
     pub(crate) fn step_enter_reveal(&mut self, card: CardId, player: PlayerId, passes: u8) -> Flow {
-        if let Some(Choice::YesNo { yes: true }) = self.answer.take() {
-            self.cards[card.0 as usize].tapped = false;
+        // the cards in hand that may be revealed for it
+        let who = self.cards[card.0 as usize].cur.controller;
+        let filter = self.db.def(self.cards[card.0 as usize].def).abilities.iter().find_map(|a| if let Ability::EntersRevealOrTapped { filter, .. } = a { Some(filter.clone()) } else { None });
+        let can: Vec<CardId> = match &filter {
+            Some(f) => self.players[who as usize].hand.iter().copied().filter(|h| self.matches_card(f, *h, card, who)).collect(),
+            None => vec![],
+        };
+        match self.answer.take() {
+            Some(Choice::YesNo { yes: true }) => {
+                // several cards would do: the player says which one everybody gets to see
+                if can.len() > 1 {
+                    self.pending = Some(Decision {
+                        player: who,
+                        kind: DecisionKind::Pick {
+                            prompt: format!("{}: reveal which card?", self.def_of(card).name),
+                            source: Some(card),
+                            options: can.iter().map(|c| Opt::Obj { obj: Obj::card(*c) }).collect(),
+                            min: 1,
+                            max: 1,
+                            cancellable: false,
+                            hidden: false,
+                            purpose: PickPurpose::Generic,
+                        },
+                    });
+                    self.run = Run::EnterReveal { card, player, passes };
+                    return Flow::Wait;
+                }
+                self.reveal_cards(who, &can, &[]);
+                self.cards[card.0 as usize].tapped = false;
+            }
+            Some(Choice::Pick { indices }) => {
+                if let Some(&shown) = indices.first().and_then(|i| can.get(*i)).or(can.first()) {
+                    self.reveal_cards(who, &[shown], &[]);
+                    self.cards[card.0 as usize].tapped = false;
+                }
+            }
+            _ => {}
         }
         self.cards[card.0 as usize].enter_done |= 2;
         if !self.enter_pending(card) {

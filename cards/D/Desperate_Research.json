@@ -7,7 +7,7 @@
       "type": "Spell",
       "effects": [
         { "type": "ChooseCardName", "kind": "NotBasicLand" },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 7 }, "filter": { "chosen_name": true }, "all": true, "take": 0, "to": "Hand", "rest": "Exile" }
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 7 }, "filter": { "chosen_name": true }, "all": true, "take": 0, "to": "Hand", "rest": "Exile" }
       ]
     }
   ],

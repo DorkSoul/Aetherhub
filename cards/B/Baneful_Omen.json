@@ -28,7 +28,8 @@
           "must": true,
           "to": "Library",
           "keep_on_top": true,
-          "rest": "Library"
+          "rest": "Library",
+          "reveal": "All"
         },
         {
           "type": "LoseLife",

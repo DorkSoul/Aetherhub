@@ -83,7 +83,8 @@
           },
           "rest": "Library",
           "random_rest": true,
-          "to": "Hand"
+          "to": "Hand",
+          "reveal": "Taken"
         }
       ]
     }

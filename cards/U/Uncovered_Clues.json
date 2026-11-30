@@ -7,7 +7,7 @@
     {
       "type": "Spell",
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "take": 2,
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "take": 2,
           "filter": { "types": ["Instant", "Sorcery"] },
           "to": "Hand", "rest": "Library", "rest_ordered": true }
       ]

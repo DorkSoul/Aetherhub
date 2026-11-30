@@ -26,7 +26,8 @@
           "tapped": true,
           "rest": "Library",
           "random_rest": true,
-          "take": 0
+          "take": 0,
+          "reveal": "All"
         },
         {
           "type": "If",

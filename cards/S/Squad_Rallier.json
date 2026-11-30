@@ -10,7 +10,7 @@
       "type": "Activated",
       "cost": [ { "type": "Mana", "cost": "{2}{W}" } ],
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "types": ["Creature"], "power": { "op": "Le", "n": 2 } }, "take": 1, "to": "Hand", "rest": "Library", "random_rest": true }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "types": ["Creature"], "power": { "op": "Le", "n": 2 } }, "take": 1, "to": "Hand", "rest": "Library", "random_rest": true }
       ],
       "timing": "Instant"
     }

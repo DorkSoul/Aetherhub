@@ -33,7 +33,8 @@
           "must": true,
           "to": "Hand",
           "filter": {},
-          "rest": "Library"
+          "rest": "Library",
+          "reveal": "All"
         },
         {
           "type": "LoseLife",

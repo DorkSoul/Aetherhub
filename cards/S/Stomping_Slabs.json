@@ -16,7 +16,7 @@
           "then": [{ "type": "DealDamage", "to": { "type": "Target", "idx": 0 }, "amount": { "type": "Fixed", "n": 7 } }],
           "else": []
         },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 7 }, "take": 0, "filter": {}, "rest": "Library", "rest_ordered": true }
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 7 }, "take": 0, "filter": {}, "rest": "Library", "rest_ordered": true }
       ]
     }
   ],

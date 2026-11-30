@@ -6,7 +6,7 @@
     {
       "type": "Spell",
       "effects": [
-        {"type": "LookAtTop", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 3}, "filter": {}, "take": 3, "all": true, "to": "Exile", "rest": "Exile"},
+        {"type": "LookAtTop", "reveal": "All", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 3}, "filter": {}, "take": 3, "all": true, "to": "Exile", "rest": "Exile"},
         {"type": "ForEach", "objects": {"type": "Remembered"},
           "effects": [
             {"type": "Unless", "payer": {"type": "EachOpponent"},

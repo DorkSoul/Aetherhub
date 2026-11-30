@@ -62,7 +62,8 @@
           "take": 1,
           "rest": "Library",
           "random_rest": true,
-          "to": "Battlefield"
+          "to": "Battlefield",
+          "reveal": "All"
         },
         {
           "type": "Shuffle",

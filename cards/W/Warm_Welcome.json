@@ -6,7 +6,7 @@
     {
       "type": "Spell",
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "types": ["Creature"] }, "take": 1, "rest": "Library", "random_rest": true },
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "types": ["Creature"] }, "take": 1, "rest": "Library", "random_rest": true },
         { "type": "CreateToken", "token": "Citizen 1-1 GW", "n": { "type": "Fixed", "n": 1 } }
       ]
     }

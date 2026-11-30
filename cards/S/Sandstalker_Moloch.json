@@ -13,7 +13,7 @@
       "condition": { "type": "CastThisTurn", "at_least": 1, "filter": { "colors": ["U", "B"], "controller": "Opponent" } },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 4 },
           "filter": { "types": ["Artifact", "Creature", "Enchantment", "Land", "Planeswalker", "Battle"] },

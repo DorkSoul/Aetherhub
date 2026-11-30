@@ -10,7 +10,7 @@
       "type": "Activated",
       "cost": [ { "type": "Mana", "cost": "{3}{G}" } ],
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": { "types": ["Creature", "Planeswalker"] }, "take": 1, "must": false, "rest": "Library" }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": { "types": ["Creature", "Planeswalker"] }, "take": 1, "must": false, "rest": "Library" }
       ]
     }
   ],

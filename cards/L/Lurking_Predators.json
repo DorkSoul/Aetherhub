@@ -8,7 +8,7 @@
       "trigger": { "type": "SpellCast", "by": "Opponent", "filter": {} },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 1 },
           "filter": { "types": ["Creature"] },
@@ -26,7 +26,7 @@
               "type": "May",
               "effects": [
                 {
-                  "type": "LookAtTop",
+                  "type": "LookAtTop", "reveal": "All",
                   "who": { "type": "You" },
                   "n": { "type": "Fixed", "n": 1 },
                   "filter": {},

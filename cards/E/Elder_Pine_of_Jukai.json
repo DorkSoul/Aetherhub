@@ -9,7 +9,7 @@
     { "type": "Triggered",
       "trigger": { "type": "SpellCast", "filter": { "any_of": [ { "subtypes": ["Spirit"] }, { "subtypes": ["Arcane"] } ] }, "by": "You" },
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 }, "filter": { "types": ["Land"] }, "take": 3, "all": true, "to": "Hand", "rest": "Library" }
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 }, "filter": { "types": ["Land"] }, "take": 3, "all": true, "to": "Hand", "rest": "Library" }
       ] },
     { "type": "Triggered", "trigger": { "type": "Dies", "filter": { "this": true } }, "optional": true,
       "targets": [ { "what": { "type": "CardIn", "zone": "Graveyard", "whose": "You", "filter": { "subtypes": ["Spirit"], "mana_value": { "op": "Le", "n": 2 } } }, "label": "target Spirit card" } ],

@@ -40,7 +40,7 @@
       "loyalty": -2,
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 6 },
           "take": 1,

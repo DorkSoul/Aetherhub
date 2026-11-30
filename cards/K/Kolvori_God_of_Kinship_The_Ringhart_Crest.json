@@ -23,7 +23,7 @@
    "cost": [{"type": "Mana", "cost": "{1}{G}"}, {"type": "Tap"}],
    "timing": "Instant",
    "effects": [
-    {"type": "LookAtTop", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 6}, "filter": {"types": ["Creature"], "supertypes": ["Legendary"]}, "take": 1, "rest": "Library"}
+    {"type": "LookAtTop", "reveal": "Taken", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 6}, "filter": {"types": ["Creature"], "supertypes": ["Legendary"]}, "take": 1, "rest": "Library"}
    ]
   }
  ],

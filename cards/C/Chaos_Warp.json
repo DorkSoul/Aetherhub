@@ -38,7 +38,7 @@
      }
     },
     {
-     "type": "LookAtTop",
+     "type": "LookAtTop", "reveal": "All",
      "who": {
       "type": "OwnerOf",
       "of": {

@@ -11,7 +11,7 @@
       "cost": [ { "type": "Tap" } ],
       "effects": [
         { "type": "ChooseCardName", "kind": "Creature" },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "take": 0, "all": true, "filter": { "chosen_name": true }, "rest": "Graveyard", "to": "Hand" }
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "take": 0, "all": true, "filter": { "chosen_name": true }, "rest": "Graveyard", "to": "Hand" }
       ]
     }
   ],

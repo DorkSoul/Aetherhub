@@ -23,7 +23,8 @@
             ]
           },
           "take": 5,
-          "rest": "Library"
+          "rest": "Library",
+          "reveal": "Taken"
         }
       ]
     }

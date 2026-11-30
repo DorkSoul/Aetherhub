@@ -10,7 +10,7 @@
       ],
       "effects": [
         { "type": "AddCounters", "what": { "type": "Target", "idx": 0 }, "kind": "PlusOnePlusOne", "n": { "type": "Fixed", "n": 2 } },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "colors": ["W"] }, "take": 1, "rest": "Library", "random_rest": true }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "colors": ["W"] }, "take": 1, "rest": "Library", "random_rest": true }
       ]
     }
   ],

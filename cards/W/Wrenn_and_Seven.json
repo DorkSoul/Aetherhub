@@ -7,7 +7,7 @@
  "loyalty": 5,
  "abilities": [
   {"type": "Activated", "cost": [], "loyalty": 1, "effects": [
-   {"type": "LookAtTop", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 4}, "take": 4, "all": true, "filter": {"types": ["Land"]}, "to": "Hand", "rest": "Graveyard"}
+   {"type": "LookAtTop", "reveal": "All", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 4}, "take": 4, "all": true, "filter": {"types": ["Land"]}, "to": "Hand", "rest": "Graveyard"}
   ]},
   {"type": "Activated", "cost": [], "loyalty": 0, "effects": [
    {"type": "Choose", "who": {"type": "You"}, "zone": "Hand", "filter": {"types": ["Land"]}, "min": 0, "max": 99, "then": [

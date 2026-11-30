@@ -17,7 +17,7 @@
       "type": "Spell",
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 7 },
           "filter": { "types": ["Artifact"] },

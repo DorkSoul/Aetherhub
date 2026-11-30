@@ -36,7 +36,8 @@
             ]
           },
           "rest": "Library",
-          "random_rest": false
+          "random_rest": false,
+          "reveal": "Taken"
         }
       ]
     }

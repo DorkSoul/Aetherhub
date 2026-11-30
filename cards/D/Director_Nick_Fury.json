@@ -16,7 +16,7 @@
       "trigger": { "type": "Attacks", "filter": { "controller": "You" }, "batched": true, "one_per_declaration": true },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 4 },
           "filter": { "subtypes": ["Hero"] },

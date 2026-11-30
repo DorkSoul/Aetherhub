@@ -61,7 +61,8 @@
           "rest": "Library",
           "to": "Hand",
           "random_rest": true,
-          "must": false
+          "must": false,
+          "reveal": "Taken"
         }
       ]
     }

@@ -36,7 +36,7 @@
           {
             "numbers": [1],
             "effects": [
-              { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": { "not_types": ["Instant", "Sorcery"] }, "take": 1, "must": true, "to": "Hand", "keep_on_top": true, "rest": "Library" }
+              { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": { "not_types": ["Instant", "Sorcery"] }, "take": 1, "must": true, "to": "Hand", "keep_on_top": true, "rest": "Library" }
             ]
           },
           {

@@ -30,7 +30,7 @@
       "trigger": { "type": "BeginningOfStep", "step": "End", "whose": "You" },
       "effects": [
         { "type": "ChooseCardType", "who": { "type": "You" } },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 2 }, "take": 2,
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 2 }, "take": 2,
           "filter": { "chosen_type": true }, "all": true, "to": "Hand", "rest": "Library", "rest_ordered": true }
       ]
     }

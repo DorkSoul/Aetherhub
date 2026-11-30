@@ -4663,7 +4663,13 @@ impl Game {
                 });
                 Exec::Wait
             }
-            Effect::LookAtTop { who, n, take, filter, rest, keep_on_top, to, tapped, all, must, random_rest, rest_ordered, top_ordered, rest_top_ordered, face_down, distinct, enters_with } => {
+            Effect::LookAtTop { who, n, take, filter, rest, keep_on_top, to, tapped, all, must, random_rest, rest_ordered, top_ordered, rest_top_ordered, face_down, distinct, enters_with, reveal } => {
+                // what everybody is shown of the cards `who` looked at, once it is known which were taken
+                let show = |g: &mut Game, who: PlayerId, looked: &[CardId], taken: &[CardId]| match reveal {
+                    LookReveal::None => {}
+                    LookReveal::All => g.reveal_cards(who, looked, taken),
+                    LookReveal::Taken => g.reveal_cards(who, taken, &[]),
+                };
                 // the cards that were not taken: left on top, or put on the bottom / in another zone
                 macro_rules! finish_rest {
                     ($rest_cards:expr, $rest_zone:expr) => {{
@@ -4758,6 +4764,10 @@ impl Game {
                             fresh
                         });
                     }
+                    {
+                        let looked: Vec<CardId> = cards.iter().chain(others.iter()).copied().collect();
+                        show(self, player, &looked, &picked);
+                    }
                     if *top_ordered {
                         let mut left: Vec<CardId> = others;
                         left.extend(cards.iter().copied().filter(|c| !picked.contains(c)));
@@ -4840,6 +4850,7 @@ impl Game {
                         let eligible: Vec<CardId> = cards.iter().copied().filter(|id| self.matches_card(filter, *id, source, controller)).collect();
                         let others: Vec<CardId> = cards.iter().copied().filter(|id| !eligible.contains(id)).collect();
                         let picked: Vec<CardId> = if *take == 0 && !*all { vec![] } else { eligible.clone() };
+                        show(self, q, &cards, &picked);
                         for id in &picked {
                             let mut mo = MoveOpts { tapped: *tapped, controller: Some(controller), face_down: *face_down, ..Default::default() };
                         if let (Some(k), Zone::Battlefield) = (enters_with, *to) {
@@ -4876,6 +4887,7 @@ impl Game {
                 let forced = *all || (*must && eligible.len() <= *take as usize);
                 if eligible.is_empty() || (*take == 0 && !*all) || forced {
                     let picked: Vec<CardId> = if eligible.is_empty() || (*take == 0 && !*all) { vec![] } else { eligible.clone() };
+                    show(self, p, &cards, &picked);
                     for id in picked.iter().filter(|_| !*top_ordered) {
                         let mut mo = MoveOpts { tapped: *tapped, controller: Some(controller), face_down: *face_down, ..Default::default() };
                         if let (Some(k), Zone::Battlefield) = (enters_with, *to) {

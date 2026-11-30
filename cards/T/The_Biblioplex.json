@@ -15,7 +15,7 @@
       },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 1 },
           "filter": { "any_of": [ { "types": ["Instant"] }, { "types": ["Sorcery"] } ] },
@@ -29,7 +29,7 @@
           "cond": { "type": "Compare", "a": { "type": "RememberedCount" }, "cmp": { "op": "Eq", "n": 0 } },
           "then": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "Taken",
               "who": { "type": "You" },
               "n": { "type": "Fixed", "n": 1 },
               "filter": {},

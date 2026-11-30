@@ -15,7 +15,7 @@
       "trigger": { "type": "CombatDamageToPlayer", "filter": { "this": true } },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "EventAmount" },
           "filter": { "types": ["Creature"] },
@@ -25,7 +25,7 @@
           "to": "Battlefield"
         },
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Minus", "a": { "type": "EventAmount" }, "b": { "type": "RememberedCount" } },
           "filter": { "types": ["Land"] },

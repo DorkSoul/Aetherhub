@@ -50,7 +50,8 @@
             ]
           },
           "rest": "Library",
-          "rest_ordered": true
+          "rest_ordered": true,
+          "reveal": "Taken"
         }
       ]
     },

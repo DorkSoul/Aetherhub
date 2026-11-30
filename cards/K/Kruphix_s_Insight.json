@@ -23,7 +23,8 @@
               "Enchantment"
             ]
           },
-          "rest": "Graveyard"
+          "rest": "Graveyard",
+          "reveal": "All"
         }
       ]
     }

@@ -34,7 +34,8 @@
           },
           "take": 0,
           "rest": "Exile",
-          "filter": {}
+          "filter": {},
+          "reveal": "All"
         },
         {
           "type": "Choose",

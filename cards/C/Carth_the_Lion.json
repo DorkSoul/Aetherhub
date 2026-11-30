@@ -12,14 +12,14 @@
    "type": "Triggered",
    "trigger": {"type": "EntersBattlefield", "filter": {"this": true}},
    "effects": [
-    {"type": "LookAtTop", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 7}, "take": 1, "filter": {"types": ["Planeswalker"]}, "rest": "Library", "random_rest": true}
+    {"type": "LookAtTop", "reveal": "Taken", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 7}, "take": 1, "filter": {"types": ["Planeswalker"]}, "rest": "Library", "random_rest": true}
    ]
   },
   {
    "type": "Triggered",
    "trigger": {"type": "Dies", "filter": {"types": ["Planeswalker"], "controller": "You"}},
    "effects": [
-    {"type": "LookAtTop", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 7}, "take": 1, "filter": {"types": ["Planeswalker"]}, "rest": "Library", "random_rest": true}
+    {"type": "LookAtTop", "reveal": "Taken", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 7}, "take": 1, "filter": {"types": ["Planeswalker"]}, "rest": "Library", "random_rest": true}
    ]
   },
   {

@@ -6,7 +6,7 @@
   {
    "type": "Spell",
    "effects": [
-    { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 }, "take": 1,
+    { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 }, "take": 1,
       "filter": { "types": ["Artifact", "Battle", "Creature", "Enchantment", "Land", "Planeswalker"] },
       "to": "Hand", "rest": "Library", "rest_ordered": true },
     { "type": "GainLife", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 } }

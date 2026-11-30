@@ -33,7 +33,7 @@
           ]
         },
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Count", "filter": { "among_stored": 0 }, "zone": "Library" },
           "filter": {},

@@ -181,7 +181,8 @@
           "take": 1,
           "must": false,
           "rest": "Library",
-          "keep_on_top": true
+          "keep_on_top": true,
+          "reveal": "Taken"
         },
         {
           "type": "If",

@@ -13,7 +13,7 @@
           "numbers": [1, 2],
           "effects": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "Taken",
               "who": { "type": "You" },
               "n": { "type": "Fixed", "n": 7 },
               "filter": { "not_types": ["Instant", "Sorcery"], "not_subtypes": ["Saga"] },

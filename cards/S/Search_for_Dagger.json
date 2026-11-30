@@ -10,7 +10,7 @@
       "optional": true,
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 6 },
           "take": 1,
@@ -27,7 +27,7 @@
       "optional": true,
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 6 },
           "take": 1,

@@ -11,7 +11,7 @@
       "effects": [ { "type": "DivideCounters", "at_cast": true, "kind": "PlusOnePlusOne", "total": { "type": "Fixed", "n": 3 } } ] },
     { "type": "Activated", "cost": [], "loyalty": 1,
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 },
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 },
           "filter": { "any_of": [ { "subtypes": ["Aura"] }, { "types": ["Creature"] }, { "types": ["Planeswalker"] } ] },
           "rest": "Library", "random_rest": true, "take": 1 }
       ] },

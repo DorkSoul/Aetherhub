@@ -24,7 +24,8 @@
               "Land"
             ]
           },
-          "rest": "Graveyard"
+          "rest": "Graveyard",
+          "reveal": "All"
         }
       ]
     }

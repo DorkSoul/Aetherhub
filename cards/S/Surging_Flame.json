@@ -9,7 +9,7 @@
       "trigger": { "type": "SpellCast", "filter": { "this": true }, "by": "You" },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 4 },
           "take": 4,

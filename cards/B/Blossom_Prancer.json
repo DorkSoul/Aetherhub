@@ -11,7 +11,7 @@
       "type": "Triggered",
       "trigger": { "type": "EntersBattlefield", "filter": { "this": true } },
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 },
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 },
           "filter": { "any_of": [ { "types": ["Creature"] }, { "types": ["Enchantment"] } ] },
           "rest": "Library", "random_rest": true, "take": 1 },
         { "type": "If",

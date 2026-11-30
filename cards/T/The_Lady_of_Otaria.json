@@ -72,7 +72,8 @@
             ]
           },
           "rest": "Library",
-          "random_rest": true
+          "random_rest": true,
+          "reveal": "All"
         }
       ]
     }

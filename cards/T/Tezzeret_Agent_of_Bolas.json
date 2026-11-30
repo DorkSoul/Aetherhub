@@ -11,7 +11,7 @@
       "cost": [],
       "loyalty": 1,
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "take": 1,
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "take": 1,
           "filter": { "types": ["Artifact"] }, "to": "Hand", "rest": "Library", "rest_ordered": true }
       ]
     },

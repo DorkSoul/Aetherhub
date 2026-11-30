@@ -45,7 +45,8 @@
           "all": true,
           "to": "Exile",
           "rest": "Library",
-          "take": 0
+          "take": 0,
+          "reveal": "All"
         },
         {
           "type": "If",
@@ -358,7 +359,8 @@
           "filter": {},
           "take": 0,
           "rest": "Library",
-          "random_rest": true
+          "random_rest": true,
+          "reveal": "All"
         }
       ]
     }

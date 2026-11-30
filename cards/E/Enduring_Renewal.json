@@ -11,7 +11,7 @@
         "who": "You",
         "instead": [
           {
-            "type": "LookAtTop",
+            "type": "LookAtTop", "reveal": "All",
             "who": { "type": "You" },
             "n": { "type": "Fixed", "n": 1 },
             "filter": { "types": ["Creature"] },

@@ -43,7 +43,7 @@
      }
     },
     {
-     "type": "LookAtTop",
+     "type": "LookAtTop", "reveal": "All",
      "who": {
       "type": "You"
      },
@@ -110,7 +110,7 @@
      "top_of_library": true
     },
     {
-     "type": "LookAtTop",
+     "type": "LookAtTop", "reveal": "All",
      "who": {
       "type": "You"
      },

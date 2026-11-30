@@ -21,7 +21,8 @@
           "take": 1,
           "all": true,
           "to": "Exile",
-          "rest": "Library"
+          "rest": "Library",
+          "reveal": "All"
         },
         {
           "type": "ForEach",

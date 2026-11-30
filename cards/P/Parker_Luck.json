@@ -44,7 +44,8 @@
           "must": true,
           "to": "Exile",
           "rest": "Library",
-          "filter": {}
+          "filter": {},
+          "reveal": "All"
         },
         {
           "type": "LookAtTop",
@@ -60,7 +61,8 @@
           "must": true,
           "to": "Exile",
           "rest": "Library",
-          "filter": {}
+          "filter": {},
+          "reveal": "All"
         },
         {
           "type": "LoseLife",

@@ -10,7 +10,7 @@
       "type": "Triggered",
       "trigger": { "type": "EntersBattlefield", "filter": { "this": true } },
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "types": ["Creature"] }, "rest": "Library", "take": 1, "rest_ordered": true }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "types": ["Creature"] }, "rest": "Library", "take": 1, "rest_ordered": true }
       ]
     },
     {

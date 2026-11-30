@@ -25,7 +25,8 @@
           "take": 1,
           "rest": "Library",
           "filter": {},
-          "must": true
+          "must": true,
+          "reveal": "All"
         },
         {
           "type": "LoseLife",

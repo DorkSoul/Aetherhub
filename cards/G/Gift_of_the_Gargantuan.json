@@ -10,14 +10,14 @@
           "type": "May",
           "who": { "type": "You" },
           "effects": [
-            { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "types": ["Creature"] }, "take": 1, "must": true, "keep_on_top": true, "rest": "Library", "to": "Hand" }
+            { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "types": ["Creature"] }, "take": 1, "must": true, "keep_on_top": true, "rest": "Library", "to": "Hand" }
           ]
         },
         {
           "type": "May",
           "who": { "type": "You" },
           "effects": [
-            { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Minus", "a": { "type": "Fixed", "n": 4 }, "b": { "type": "RememberedCount" } }, "filter": { "types": ["Land"] }, "take": 1, "must": true, "rest": "Library", "to": "Hand" }
+            { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Minus", "a": { "type": "Fixed", "n": 4 }, "b": { "type": "RememberedCount" } }, "filter": { "types": ["Land"] }, "take": 1, "must": true, "rest": "Library", "to": "Hand" }
           ]
         }
       ]

@@ -52,7 +52,8 @@
               },
               "take": 2,
               "rest": "Library",
-              "random_rest": true
+              "random_rest": true,
+              "reveal": "Taken"
             }
           ],
           "else": [
@@ -81,7 +82,8 @@
               },
               "take": 1,
               "rest": "Library",
-              "random_rest": true
+              "random_rest": true,
+              "reveal": "Taken"
             }
           ]
         }

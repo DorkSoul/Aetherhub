@@ -12,7 +12,7 @@
       "cost": [ { "type": "Mana", "cost": "{S}" }, { "type": "Tap" } ],
       "effects": [
         {
-          "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 },
+          "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 },
           "filter": { "supertypes": ["Snow"] }, "take": 1, "keep_on_top": true, "rest": "Library"
         }
       ]

@@ -7,7 +7,7 @@
       "type": "Spell",
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "EachPlayer" },
           "filter": { "types": ["Land"] },
           "n": { "type": "Fixed", "n": 5 },

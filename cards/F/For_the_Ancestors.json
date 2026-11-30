@@ -7,7 +7,7 @@
       "type": "Spell",
       "effects": [
         { "type": "ChooseCreatureType", "who": { "type": "You" } },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 6 }, "filter": { "chosen_type": true }, "take": 6, "to": "Hand", "rest": "Library", "random_rest": true }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 6 }, "filter": { "chosen_type": true }, "take": 6, "to": "Hand", "rest": "Library", "random_rest": true }
       ]
     },
     { "type": "AlternativeCost", "cost": [{ "type": "Mana", "cost": "{3}{G}" }], "from": "Graveyard", "exile_after": true }

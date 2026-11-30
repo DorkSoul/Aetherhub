@@ -47,7 +47,8 @@
           "must": true,
           "to": "Library",
           "rest": "Library",
-          "keep_on_top": true
+          "keep_on_top": true,
+          "reveal": "Taken"
         },
         {
           "type": "If",

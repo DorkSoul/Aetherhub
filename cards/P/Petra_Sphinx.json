@@ -13,7 +13,7 @@
       "effects": [
         { "type": "ChooseCardName", "kind": "Any", "who": { "type": "Target", "idx": 0 } },
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "Target", "idx": 0 },
           "n": { "type": "Fixed", "n": 1 },
           "filter": { "chosen_name": true },

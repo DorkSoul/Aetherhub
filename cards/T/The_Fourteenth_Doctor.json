@@ -12,7 +12,7 @@
    "from": "Stack",
    "trigger": { "type": "SpellCast", "by": "You", "filter": { "this": true } },
    "effects": [
-    { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 14 }, "take": 14, "filter": { "subtypes": ["Doctor"] }, "all": true, "to": "Graveyard", "rest": "Library", "random_rest": true }
+    { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 14 }, "take": 14, "filter": { "subtypes": ["Doctor"] }, "all": true, "to": "Graveyard", "rest": "Library", "random_rest": true }
    ]
   },
   {

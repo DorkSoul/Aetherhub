@@ -1774,3 +1774,130 @@ fn discover_reveals_the_cards_it_turns_over() {
     g.drain_events();
     assert!(g.view_for(1).revealed.is_empty());
 }
+
+/// The `Revealed` events since the last drain, as (player, revealed card names, kept card names).
+fn reveals(g: &mut Game) -> Vec<(PlayerId, Vec<String>, Vec<String>)> {
+    let events = g.drain_events();
+    events
+        .iter()
+        .filter_map(|e| match e {
+            Event::Revealed { player, cards, kept } => Some((*player, cards.iter().map(|c| g.def_of(*c).name.clone()).collect(), kept.iter().map(|c| g.def_of(*c).name.clone()).collect())),
+            _ => None,
+        })
+        .collect()
+}
+
+/// Answers questions with their default until a `Pick` of cards comes up, which is returned unanswered.
+fn until_card_pick(g: &mut Game) -> Option<Vec<CardId>> {
+    while let Some(d) = g.next_decision() {
+        match d.kind {
+            DecisionKind::Pick { options, .. } if options.iter().all(|o| matches!(o, Opt::Obj { obj: Obj::Card { .. } })) && !options.is_empty() => {
+                return Some(options.iter().filter_map(|o| if let Opt::Obj { obj: Obj::Card { id } } = o { Some(*id) } else { None }).collect());
+            }
+            DecisionKind::Priority { .. } if g.stack.is_empty() => return None,
+            _ => g.apply(Choice::Default).unwrap(),
+        }
+    }
+    None
+}
+
+/// "Reveal the top five cards": everybody sees all five, the one taken marked.
+#[test]
+fn reveal_the_top_cards_shows_all_of_them() {
+    let mut g = game();
+    g.add_card("Swamp", 0, Zone::Battlefield);
+    g.add_card("Forest", 0, Zone::Battlefield);
+    g.add_card("Grisly Salvage", 0, Zone::Hand);
+    for n in ["Lightning Bolt", "Lightning Bolt", "Grizzly Bears", "Lightning Bolt", "Lightning Bolt"] {
+        g.add_card(n, 0, Zone::Library);
+    }
+    g.start_at(0, Step::Main1);
+    g.cast(0, "Grisly Salvage", &[]);
+    g.drain_events();
+    let opts = until_card_pick(&mut g).expect("a card to choose");
+    let bears = opts.iter().position(|c| g.def_of(*c).name == "Grizzly Bears").unwrap();
+    g.apply(Choice::Pick { indices: vec![bears] }).unwrap();
+    g.resolve_stack();
+    let r = reveals(&mut g);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert_eq!(r[0].1.len(), 5);
+    assert_eq!(r[0].2, vec!["Grizzly Bears".to_string()]);
+}
+
+/// "Look at the top five cards. You may reveal a colorless card from among them": only the card taken is shown.
+#[test]
+fn look_then_reveal_shows_only_the_card_taken() {
+    let mut g = game();
+    g.add_card("Forest", 0, Zone::Battlefield);
+    g.add_card("Ancient Stirrings", 0, Zone::Hand);
+    for n in ["Lightning Bolt", "Lightning Bolt", "Sol Ring", "Lightning Bolt", "Lightning Bolt"] {
+        g.add_card(n, 0, Zone::Library);
+    }
+    g.start_at(0, Step::Main1);
+    g.cast(0, "Ancient Stirrings", &[]);
+    g.drain_events();
+    let opts = until_card_pick(&mut g).expect("a card to choose");
+    assert_eq!(opts.len(), 1);
+    g.apply(Choice::Pick { indices: vec![0] }).unwrap();
+    g.resolve_stack();
+    let r = reveals(&mut g);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert_eq!(r[0].1, vec!["Sol Ring".to_string()]);
+}
+
+/// A land that enters untapped if a card is revealed from the hand: with two cards that would do, the player says
+/// which one, and that card is shown to everybody.
+#[test]
+fn reveal_land_shows_the_card_chosen() {
+    let mut g = game();
+    g.add_card("Port Town", 0, Zone::Hand);
+    g.add_card("Island", 0, Zone::Hand);
+    let plains = g.add_card("Plains", 0, Zone::Hand);
+    g.start_at(0, Step::Main1);
+    g.play_land(0, "Port Town");
+    g.drain_events();
+    let d = g.next_decision().unwrap();
+    assert!(matches!(d.kind, DecisionKind::YesNo { .. }), "{:?}", d.kind);
+    g.apply(Choice::YesNo { yes: true }).unwrap();
+    let d = g.next_decision().unwrap();
+    let DecisionKind::Pick { options, .. } = d.kind else { panic!("expected a card choice") };
+    let i = options.iter().position(|o| matches!(o, Opt::Obj { obj: Obj::Card { id } } if *id == plains)).unwrap();
+    g.apply(Choice::Pick { indices: vec![i] }).unwrap();
+    g.next_decision();
+    let r = reveals(&mut g);
+    assert_eq!(r.len(), 1, "{r:?}");
+    assert_eq!(r[0].1, vec!["Plains".to_string()]);
+    assert!(!g.card(g.find("Port Town", Zone::Battlefield).unwrap()).tapped);
+}
+
+/// A Chancellor in the opening hand: once everyone has kept, its owner is asked whether to reveal it. Revealed, it is
+/// shown to everybody and its effect waits for the first upkeep; kept hidden, nothing happens.
+#[test]
+fn opening_hand_reveal_is_the_players_choice() {
+    for reveal in [true, false] {
+        let mut g = game();
+        for p in 0..2 {
+            for _ in 0..10 {
+                g.add_card("Mountain", p, Zone::Library);
+            }
+        }
+        g.add_card("Chancellor of the Forge", 0, Zone::Hand);
+        g.run = Run::PreGame { stage: PreGame::Reveal { idx: 0 } };
+        let d = g.next_decision().unwrap();
+        let DecisionKind::Pick { options, min, .. } = d.kind else { panic!("expected the reveal question, got {:?}", d.kind) };
+        assert_eq!((options.len(), min), (1, 0));
+        g.drain_events();
+        g.apply(Choice::Pick { indices: if reveal { vec![0] } else { vec![] } }).unwrap();
+        g.next_decision();
+        let r = reveals(&mut g);
+        if reveal {
+            assert_eq!(r.len(), 1, "{r:?}");
+            assert_eq!(r[0].1, vec!["Chancellor of the Forge".to_string()]);
+        } else {
+            assert!(r.is_empty(), "{r:?}");
+        }
+        // the Goblin its effect makes at the first upkeep
+        g.resolve_stack();
+        assert_eq!(g.battlefield.len(), if reveal { 1 } else { 0 }, "reveal = {reveal}");
+    }
+}

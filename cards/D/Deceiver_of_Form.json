@@ -11,7 +11,7 @@
       "trigger": { "type": "BeginningOfStep", "step": "BeginCombat", "whose": "You" },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 1 },
           "filter": {},

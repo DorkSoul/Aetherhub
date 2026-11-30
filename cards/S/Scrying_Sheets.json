@@ -9,7 +9,7 @@
       "cost": [ { "type": "Mana", "cost": "{1}{S}" }, { "type": "Tap" } ],
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 1 },
           "take": 1,

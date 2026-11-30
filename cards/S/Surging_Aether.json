@@ -32,7 +32,8 @@
           "rest": "Library",
           "random_rest": true,
           "to": "Exile",
-          "all": true
+          "all": true,
+          "reveal": "All"
         },
         {
           "type": "ForEach",

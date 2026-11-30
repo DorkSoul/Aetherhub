@@ -27,7 +27,7 @@
           "effects": [
             { "type": "Sacrifice", "who": { "type": "ControllerOf", "of": { "type": "EachObject" } }, "filter": { "among_remembered": true } },
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "All",
               "who": { "type": "ControllerOf", "of": { "type": "EachObject" } },
               "n": { "type": "Fixed", "n": 1 },
               "take": 1,

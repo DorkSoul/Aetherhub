@@ -10,7 +10,7 @@
       "type": "Triggered",
       "trigger": { "type": "EntersBattlefield", "filter": { "this": true } },
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "subtypes": ["Zombie"] }, "all": true, "take": 4, "to": "Hand", "rest": "Library", "keep_on_top": true },
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 4 }, "filter": { "subtypes": ["Zombie"] }, "all": true, "take": 4, "to": "Hand", "rest": "Library", "keep_on_top": true },
         { "type": "RearrangeTop", "who": { "type": "You" },
           "n": { "type": "Minus",
                  "a": { "type": "Min", "a": { "type": "Fixed", "n": 4 }, "b": { "type": "Plus", "a": { "type": "Count", "filter": {}, "zone": "Library", "player": { "type": "You" } }, "b": { "type": "RememberedCount" } } },
@@ -20,7 +20,7 @@
                  "a": { "type": "Min", "a": { "type": "Fixed", "n": 4 }, "b": { "type": "Plus", "a": { "type": "Count", "filter": {}, "zone": "Library", "player": { "type": "You" } }, "b": { "type": "RememberedCount" } } },
                  "b": { "type": "RememberedCount" } },
           "effects": [
-            { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": {}, "take": 0, "to": "Hand", "rest": "Library" }
+            { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": {}, "take": 0, "to": "Hand", "rest": "Library" }
           ]
         }
       ],

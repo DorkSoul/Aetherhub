@@ -48,7 +48,7 @@
         "type": "Activated",
         "cost": [{"type": "Mana", "cost": "{3}{G}"}, {"type": "Tap"}],
         "effects": [
-          {"type": "LookAtTop", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 4}, "take": 1, "filter": {"types": ["Creature"]}, "rest": "Library", "random_rest": true}
+          {"type": "LookAtTop", "reveal": "Taken", "who": {"type": "You"}, "n": {"type": "Fixed", "n": 4}, "take": 1, "filter": {"types": ["Creature"]}, "rest": "Library", "random_rest": true}
         ]
       }
     ],

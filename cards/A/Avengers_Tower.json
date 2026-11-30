@@ -12,7 +12,7 @@
       "type": "Activated",
       "cost": [ { "type": "Mana", "cost": "{4}" }, { "type": "Tap" } ],
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 }, "filter": { "subtypes": ["Hero"] }, "take": 1, "to": "Hand", "rest": "Library" }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 }, "filter": { "subtypes": ["Hero"] }, "take": 1, "to": "Hand", "rest": "Library" }
       ]
     }
   ],

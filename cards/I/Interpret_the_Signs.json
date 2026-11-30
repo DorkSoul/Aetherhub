@@ -5,7 +5,7 @@
   "abilities": [
     { "type": "Spell", "effects": [
       { "type": "Scry", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 3 } },
-      { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": {}, "take": 1, "must": true, "to": "Hand", "rest": "Library" },
+      { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 1 }, "filter": {}, "take": 1, "must": true, "to": "Hand", "rest": "Library" },
       { "type": "Draw", "who": { "type": "You" },
         "n": { "type": "Max", "a": { "type": "Minus", "a": { "type": "ManaValueOf", "of": { "type": "Remembered" } }, "b": { "type": "Fixed", "n": 1 } }, "b": { "type": "Fixed", "n": 0 } } },
       { "type": "If",

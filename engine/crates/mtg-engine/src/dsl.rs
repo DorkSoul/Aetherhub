@@ -3390,6 +3390,24 @@ pub enum NameKind {
     Land,
 }
 
+/// Which of the cards a `LookAtTop` looks at are revealed to every player.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+pub enum LookReveal {
+    /// Only the player looking sees them.
+    #[default]
+    None,
+    /// All of them are revealed.
+    All,
+    /// The cards taken are revealed; the rest stay private.
+    Taken,
+}
+
+impl LookReveal {
+    pub fn is_none(&self) -> bool {
+        *self == LookReveal::None
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 pub enum ChooseDistinct {
     Name,
@@ -5425,6 +5443,10 @@ pub enum Effect {
         /// The taken cards enter the battlefield with this counter already on them (Arbiter of the Ideal's manifestation counter).
         #[serde(default, skip_serializing_if = "Option::is_none")]
         enters_with: Option<CounterKind>,
+        /// What every player is shown: all the cards ("reveal the top five cards ...") or only the ones taken ("look at
+        /// the top five cards. You may reveal a creature card from among them and put it into your hand").
+        #[serde(default, skip_serializing_if = "LookReveal::is_none")]
+        reveal: LookReveal,
     },
     AddMana {
         mana: Vec<ManaProduce>,

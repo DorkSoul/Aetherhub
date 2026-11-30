@@ -8,7 +8,7 @@
       "effects": [
         { "type": "ChooseCardType", "who": { "type": "You" } },
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 4 },
           "filter": { "types": [], "chosen_type": true },

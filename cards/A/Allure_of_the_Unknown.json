@@ -28,7 +28,8 @@
           "all": true,
           "take": 6,
           "to": "Hand",
-          "rest": "Library"
+          "rest": "Library",
+          "reveal": "All"
         },
         {
           "type": "Choose",

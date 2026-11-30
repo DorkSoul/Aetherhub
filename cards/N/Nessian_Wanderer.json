@@ -11,7 +11,7 @@
       "trigger": { "type": "EntersBattlefield", "filter": { "types": ["Enchantment"], "controller": "You" } },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 3 },
           "filter": { "types": ["Land"] },

@@ -17,7 +17,7 @@
           },
           "then": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "All",
               "who": { "type": "You" },
               "n": { "type": "Fixed", "n": 8 },
               "filter": { "types": ["Creature"] },
@@ -29,7 +29,7 @@
           ],
           "else": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "All",
               "who": { "type": "You" },
               "n": { "type": "Fixed", "n": 8 },
               "filter": { "types": ["Creature"] },

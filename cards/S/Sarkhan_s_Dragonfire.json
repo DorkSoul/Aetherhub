@@ -8,7 +8,7 @@
       "targets": [ { "what": { "type": "AnyTarget" }, "label": "any target" } ],
       "effects": [
         { "type": "DealDamage", "source": { "type": "This" }, "to": { "type": "Target", "idx": 0 }, "amount": { "type": "Fixed", "n": 3 } },
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "colors": ["R"] }, "take": 1, "rest": "Library", "random_rest": true }
+        { "type": "LookAtTop", "reveal": "Taken", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "colors": ["R"] }, "take": 1, "rest": "Library", "random_rest": true }
       ]
     }
   ],

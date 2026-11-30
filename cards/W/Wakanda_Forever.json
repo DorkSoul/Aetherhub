@@ -7,7 +7,7 @@
       "type": "Spell",
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "All",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 6 },
           "filter": {},

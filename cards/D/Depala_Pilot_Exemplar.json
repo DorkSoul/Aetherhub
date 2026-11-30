@@ -104,7 +104,8 @@
               },
               "rest": "Library",
               "random_rest": true,
-              "take": 99
+              "take": 99,
+              "reveal": "All"
             }
           ]
         }

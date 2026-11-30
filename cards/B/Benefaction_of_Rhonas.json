@@ -6,7 +6,7 @@
     {
       "type": "Spell",
       "effects": [
-        { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": {}, "take": 5, "must": true, "to": "Exile", "rest": "Library" },
+        { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": {}, "take": 5, "must": true, "to": "Exile", "rest": "Library" },
         { "type": "StoreRemembered", "slot": 1 },
         { "type": "ClearRemembered" },
         {

@@ -10,10 +10,10 @@
           "type": "If",
           "cond": { "type": "Compare", "a": { "type": "Count", "filter": { "types": ["Instant", "Sorcery"], "controller": "You" }, "zone": "Graveyard" }, "cmp": { "op": "Ge", "n": 2 } },
           "then": [
-            { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "types": ["Creature"] }, "take": 2, "rest": "Graveyard" }
+            { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "types": ["Creature"] }, "take": 2, "rest": "Graveyard" }
           ],
           "else": [
-            { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "types": ["Creature"] }, "take": 1, "rest": "Graveyard" }
+            { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 5 }, "filter": { "types": ["Creature"] }, "take": 1, "rest": "Graveyard" }
           ]
         }
       ]

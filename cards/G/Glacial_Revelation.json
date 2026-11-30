@@ -5,7 +5,7 @@
   "colors": ["G"],
   "abilities": [
     { "type": "Spell",
-      "effects": [ { "type": "LookAtTop", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 6 },
+      "effects": [ { "type": "LookAtTop", "reveal": "All", "who": { "type": "You" }, "n": { "type": "Fixed", "n": 6 },
                      "filter": { "supertypes": ["Snow"], "not_types": ["Instant", "Sorcery"] },
                      "take": 6, "to": "Hand", "rest": "Graveyard" } ] }
   ],

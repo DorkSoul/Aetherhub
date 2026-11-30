@@ -8,7 +8,7 @@
       "targets": [],
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 3 },
           "filter": { "any_of": [ { "types": ["Artifact"] }, { "types": ["Creature"] }, { "types": ["Land"] } ] },

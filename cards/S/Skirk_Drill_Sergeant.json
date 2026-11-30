@@ -58,7 +58,8 @@
               "who": {
                 "type": "You"
               },
-              "take": 1
+              "take": 1,
+              "reveal": "All"
             }
           ]
         }

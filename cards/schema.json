@@ -17361,6 +17361,14 @@
               "description": "The cards that aren't taken stay on top of the library and the controller puts them back in any order (Dimir Machinations; use with `keep_on_top`).",
               "type": "boolean"
             },
+            "reveal": {
+              "description": "What every player is shown: all the cards (\"reveal the top five cards ...\") or only the ones taken (\"look at the top five cards. You may reveal a creature card from among them and put it into your hand\").",
+              "allOf": [
+                {
+                  "$ref": "#/definitions/LookReveal"
+                }
+              ]
+            },
             "take": {
               "type": "integer",
               "format": "uint8",
@@ -25950,6 +25958,32 @@
           "type": "string",
           "enum": [
             "Room"
+          ]
+        }
+      ]
+    },
+    "LookReveal": {
+      "description": "Which of the cards a `LookAtTop` looks at are revealed to every player.",
+      "oneOf": [
+        {
+          "description": "Only the player looking sees them.",
+          "type": "string",
+          "enum": [
+            "None"
+          ]
+        },
+        {
+          "description": "All of them are revealed.",
+          "type": "string",
+          "enum": [
+            "All"
+          ]
+        },
+        {
+          "description": "The cards taken are revealed; the rest stay private.",
+          "type": "string",
+          "enum": [
+            "Taken"
           ]
         }
       ]

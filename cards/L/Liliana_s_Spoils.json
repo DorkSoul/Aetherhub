@@ -11,7 +11,7 @@
       "effects": [
         { "type": "Discard", "who": { "type": "Target", "idx": 0 }, "n": { "type": "Fixed", "n": 1 } },
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 5 },
           "take": 1,

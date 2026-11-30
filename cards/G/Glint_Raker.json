@@ -60,7 +60,8 @@
           },
           "take": 1,
           "rest": "Graveyard",
-          "must": true
+          "must": true,
+          "reveal": "All"
         }
       ]
     }

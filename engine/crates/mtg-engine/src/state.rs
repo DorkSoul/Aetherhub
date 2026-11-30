@@ -1368,6 +1368,8 @@ pub enum PreGame {
     Sideboard { idx: usize, k: usize },
     /// ... and the choice of sideboard cards to exile.
     SideboardPick { idx: usize, k: usize },
+    /// Cards that may be revealed from the opening hand (the Chancellors): seat `idx` chooses which, after everyone kept.
+    Reveal { idx: usize },
     /// Gemstone Caverns: begin the game with it on the battlefield (seat `idx`).
     Begin { idx: usize },
     /// Gemstone Caverns: exile a card from the hand (seat `idx`).
@@ -1509,6 +1511,8 @@ pub struct Game {
     /// The cards of the `Revealed` events handed out by the last `drain_events`: every player's view carries their faces
     /// (`View::revealed`), wherever the cards are by then.
     pub revealed_shown: Vec<CardId>,
+    /// The cards revealed from opening hands before the game (`PreGame::Reveal`).
+    pub opening_revealed: Vec<CardId>,
     pub over: Option<GameResult>,
     pub layers_dirty: bool,
     /// While a rule is being broken: (viewer, owner, zone) of the hidden zones shown to the player breaking it (a hand or a

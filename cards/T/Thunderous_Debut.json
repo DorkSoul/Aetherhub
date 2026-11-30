@@ -29,7 +29,7 @@
           "cond": { "type": "Kicked" },
           "then": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "Taken",
               "who": { "type": "You" },
               "n": { "type": "Fixed", "n": 20 },
               "take": 2,
@@ -40,7 +40,7 @@
           ],
           "else": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "reveal": "Taken",
               "who": { "type": "You" },
               "n": { "type": "Fixed", "n": 20 },
               "take": 2,

@@ -31,7 +31,8 @@
           "take": 7,
           "rest": "Library",
           "all": true,
-          "to": "Exile"
+          "to": "Exile",
+          "reveal": "All"
         },
         {
           "type": "StoreRemembered",

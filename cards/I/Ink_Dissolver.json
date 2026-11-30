@@ -11,7 +11,7 @@
       "trigger": { "type": "BeginningOfStep", "step": "Upkeep", "whose": "You" },
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 1 },
           "filter": { "shares_type_with": { "type": "This" } },

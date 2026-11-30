@@ -231,6 +231,7 @@ impl Game {
             answer: None,
             events: vec![],
             revealed_shown: vec![],
+            opening_revealed: vec![],
             over: None,
             layers_dirty: true,
             edit_shown: vec![],

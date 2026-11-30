@@ -24,7 +24,7 @@
       "cost": [{ "type": "Mana", "cost": "{2/U}{2/B}{2/R}{2/G}" }],
       "effects": [
         {
-          "type": "LookAtTop",
+          "type": "LookAtTop", "reveal": "Taken",
           "who": { "type": "You" },
           "n": { "type": "Fixed", "n": 6 },
           "filter": { "any_of": [{ "subtypes": ["Cleric"] }, { "subtypes": ["Rogue"] }, { "subtypes": ["Warrior"] }, { "subtypes": ["Wizard"] }, { "subtypes": ["Ally"] }] },
