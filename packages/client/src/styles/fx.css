@@ -44,7 +44,8 @@
 @media (hover: hover) {
   .fx3d [data-lift]:hover > .tc3 {
     --lifted: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 14px 14px rgba(0, 0, 0, 0.45), 0 30px 40px rgba(0, 0, 0, 0.4);
-    transform: perspective(620px) translateY(var(--rise, 0)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(var(--lift, 1.1));
+    /* flat (no turn in depth), so the browser redraws the card sharp at its lifted size */
+    transform: translateY(var(--rise, 0)) scale(var(--lift, 1.1));
     box-shadow: var(--lifted);
   }
   .fx3d [data-lift]:hover > .tc3.picked {
