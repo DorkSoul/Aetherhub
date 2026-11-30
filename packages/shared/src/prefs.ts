@@ -102,7 +102,7 @@ export const DEFAULT_PREFS: UserPrefs = {
   aiPaceOn: false,
   aiPaceSeconds: 0.1,
   autoTap: true,
-  autoSort: false,
+  autoSort: true,
 };
 
 export function defaultSlots(n: 2 | 3 | 4): PanelSlot[] {

@@ -1083,7 +1083,8 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
           const isActive = active === s;
           const P = pzOf(pz, s);
           const mat = imgUrl(p.playmat);
-          const chips: { label: string; val: string | number; color: string; inc?: () => void; dec?: () => void; title?: string }[] = [];
+          // `full`: the whole text for the hover tip when the label is shortened to fit
+          const chips: { label: string; full?: string; val: string | number; color: string; inc?: () => void; dec?: () => void; title?: string }[] = [];
           const showZeroCmdTax = formatInfo(v.settings.format).commandZone;
           if (v.global.monarch === s) chips.push({ label: 'Monarch', val: 1, color: 'var(--acc)', title: 'This player is the Monarch' });
           if (v.global.initiative === s) chips.push({ label: 'Initiative', val: 1, color: '#56c1e8', title: 'This player has the Initiative' });
@@ -1094,6 +1095,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
             if (showZeroCmdTax || tax !== 0)
               chips.push({
                 label: Object.keys(p.cmdTax).length > 1 ? `Tax · ${cardLabel(v, v.cards[cmd]).split(/[ ,]/)[0]}` : 'Cmdr tax',
+                full: `Commander tax · ${cardLabel(v, v.cards[cmd])}`,
                 val: '+' + tax,
                 color: 'var(--acc-tx)',
                 title: 'Click +2 · right-click −2 (auto +2 when it leaves the command zone)',
@@ -1102,7 +1104,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
               });
           }
           for (const [src, n] of Object.entries(p.cmdDmg))
-            chips.push({ label: `Cmdr dmg · ${cardLabel(v, v.cards[src]).split(/[ ,]/)[0]}`, val: n, color: '#e0708f', inc: () => send({ type: 'cmdDmg', seat: s, source: src, delta: 1 }), dec: () => send({ type: 'cmdDmg', seat: s, source: src, delta: -1 }) });
+            chips.push({ label: `Cmdr dmg · ${cardLabel(v, v.cards[src]).split(/[ ,]/)[0]}`, full: `Commander damage from ${cardLabel(v, v.cards[src])}`, val: n, color: '#e0708f', inc: () => send({ type: 'cmdDmg', seat: s, source: src, delta: 1 }), dec: () => send({ type: 'cmdDmg', seat: s, source: src, delta: -1 }) });
           for (const [k, col] of [
             ['experience', '#9b8cf0'],
             ['energy', '#56c1e8'],
@@ -1274,7 +1276,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                       <div
                         key={i}
                         className="ic row"
-                        title={ch.title || (ch.inc ? 'Click +1 · right-click −1' : undefined)}
+                        title={ch.inc ? `${ch.full ?? ch.label}: ${ch.val}\n${ch.title || 'Click +1 · right-click −1'}` : ch.title || ch.full || ch.label}
                         onClick={ch.inc}
                         onContextMenu={(e) => {
                           e.preventDefault();
@@ -1850,6 +1852,44 @@ const setRulesSlot = (el: HTMLElement | null) => {
   if (useTable.getState().rulesSlot !== el) useTable.setState({ rulesSlot: el });
 };
 
+/**
+ * The card preview of the side panel: as big as its section allows at the card's own proportions. Split cards, Rooms,
+ * battles and planes are read sideways, so the preview turns them (the card on the table does not).
+ */
+function PanelPreview({ c, def }: { c?: CardView; def?: CardDef }) {
+  const box = useRef<HTMLDivElement>(null);
+  const [room, setRoom] = useState({ w: 0, h: 0 });
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el) return;
+    const measure = () => setRoom({ w: Math.max(0, el.clientWidth - 20), h: Math.max(0, el.clientHeight - 20) });
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  const sideways = !!def && !!c && faceSideways(def, turnKind(def) === 'dfc' ? c.face : 0);
+  // the upright card's width and height; sideways it lies in a box of h × w
+  const w = Math.floor(sideways ? Math.min(room.h, (room.w * 63) / 88) : Math.min(room.w, (room.h * 63) / 88));
+  const h = Math.floor((w * 88) / 63);
+  return (
+    <div ref={box} className="col" style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', padding: 10, minHeight: 0, overflow: 'hidden' }}>
+      {def && c ? (
+        w > 0 && (
+          <div style={{ position: 'relative', width: sideways ? h : w, height: sideways ? w : h, flexShrink: 0 }}>
+            <div style={{ position: 'absolute', left: '50%', top: '50%', width: w, height: h, transform: sideways ? 'translate(-50%, -50%) rotate(90deg)' : 'translate(-50%, -50%)' }}>
+              <CardImage def={def} face={c.face} flipped={c.flipped} size="large" style={{ width: '100%', height: '100%', borderRadius: '4.75% / 3.4%', boxShadow: '0 10px 28px rgba(0,0,0,.5)' }} />
+              {!sideways && <Overlays c={c} def={def} w={w} onBf />}
+            </div>
+          </div>
+        )
+      ) : (
+        <div style={{ fontSize: 12, color: 'var(--mu3)' }}>Hover a card to see it here</div>
+      )}
+    </div>
+  );
+}
+
 function DetailedPanel({ width, onWidth, onWidthDone }: { width: number; onWidth: (w: number) => void; onWidthDone: (w: number) => void }) {
   const v = useTable((s) => s.view)!;
   const log = useTable((s) => s.log);
@@ -1901,25 +1941,7 @@ function DetailedPanel({ width, onWidth, onWidthDone }: { width: number; onWidth
   const section = (kind: string, i: number) => {
     if (kind === 'spoiler')
       return (
-        <div className="col" style={{ flexGrow: 1, alignItems: 'center', justifyContent: 'center', gap: 8, padding: 10, minHeight: 0 }}>
-          {def && c ? (
-            // split cards, Rooms, battles and planes are read sideways: the preview turns (the card on the table does not)
-            faceSideways(def, turnKind(def) === 'dfc' ? c.face : 0) ? (
-              <div style={{ position: 'relative', width: '100%', maxWidth: 420, aspectRatio: '88 / 63' }}>
-                <div style={{ position: 'absolute', left: '50%', top: '50%', width: `${(63 / 88) * 100}%`, height: `${(88 / 63) * 100}%`, transform: 'translate(-50%, -50%) rotate(90deg)' }}>
-                  <CardImage def={def} face={c.face} flipped={c.flipped} size="large" style={{ width: '100%', height: '100%', borderRadius: '4.75% / 3.4%', boxShadow: '0 10px 28px rgba(0,0,0,.5)' }} />
-                </div>
-              </div>
-            ) : (
-              <div style={{ position: 'relative', height: '100%', maxHeight: 340, aspectRatio: '63 / 88' }}>
-                <CardImage def={def} face={c.face} flipped={c.flipped} size="large" style={{ width: '100%', height: '100%', borderRadius: '4.75% / 3.4%', boxShadow: '0 10px 28px rgba(0,0,0,.5)' }} />
-                <Overlays c={c} def={def} w={(Math.min(340, 300) * 63) / 88} onBf />
-              </div>
-            )
-          ) : (
-            <div style={{ fontSize: 12, color: 'var(--mu3)' }}>Hover a card to see it here</div>
-          )}
-        </div>
+        <PanelPreview c={def && c ? c : undefined} def={def} />
       );
     // A tab strip only offers what doesn't already have its own section.
     const tabOpts = (['game', 'log', 'players', 'rules'] as const).filter((k) => (k === 'game' ? !!rulesOn : !prefs.slots.includes(k)));
