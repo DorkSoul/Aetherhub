@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import type { CardDef, rules as R } from '@aetherhub/shared';
 import { CardImage, previewProps, useMenu } from '../../ui/ui';
 import { useTable } from '../table/store';
@@ -28,6 +29,63 @@ export function resolveOpt(o: Opt, v: RView, names: string[]): Resolved {
   }
   const card = v.cards.find((c) => c.id === ob.id) ?? v.decision_cards.find((c) => c.id === ob.id);
   return { card, label: card?.name ?? 'a card' };
+}
+
+/**
+ * Arrows from the question box to what has been chosen for it so far, and to the card a click would choose: cards on the table (`cards`, by id) and players
+ * (`players`, by seat). Drawn over the whole screen, never taking the pointer, and following the box and the cards as they move.
+ */
+function ChosenArrows({ cards, players }: { cards: number[]; players: number[] }) {
+  const anchor = useRef<HTMLSpanElement>(null);
+  const svg = useRef<SVGSVGElement>(null);
+  const key = cards.join(',') + '|' + players.join(',');
+  useEffect(() => {
+    let raf = 0;
+    let last = '';
+    const draw = () => {
+      raf = requestAnimationFrame(draw);
+      const el = svg.current;
+      const box = anchor.current?.closest('[data-rules-prompt]')?.getBoundingClientRect();
+      if (!el || !box || !box.width) return;
+      const ends = [
+        ...cards.map((id) => document.querySelector(`[data-iid="${id}"]`)),
+        ...players.map((p) => document.querySelector(`[data-seat="${p}"] [data-life]`)),
+      ].flatMap((e) => {
+        const r = e?.getBoundingClientRect();
+        return r && r.width ? [{ x: r.left + r.width / 2, y: r.top + r.height / 2 }] : [];
+      });
+      const d = ends
+        .map((to) => {
+          // from the point of the box's edge nearest the target, stopping a little short of the target's middle
+          const x1 = Math.max(box.left, Math.min(box.right, to.x));
+          const y1 = Math.max(box.top, Math.min(box.bottom, to.y));
+          const len = Math.hypot(to.x - x1, to.y - y1);
+          if (len < 24) return '';
+          const ux = (to.x - x1) / len, uy = (to.y - y1) / len;
+          const x2 = to.x - ux * 10, y2 = to.y - uy * 10;
+          const hx = x2 - ux * 16, hy = y2 - uy * 16;
+          return `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}M${(hx - uy * 8).toFixed(1)} ${(hy + ux * 8).toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}L${(hx + uy * 8).toFixed(1)} ${(hy - ux * 8).toFixed(1)}`;
+        })
+        .join('');
+      if (d === last) return;
+      last = d;
+      el.querySelectorAll('path').forEach((p) => p.setAttribute('d', d));
+    };
+    draw();
+    return () => cancelAnimationFrame(raf);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  return (
+    <span ref={anchor} style={{ display: 'none' }}>
+      {createPortal(
+        <svg ref={svg} data-chosen-arrows aria-hidden="true" style={{ position: 'fixed', inset: 0, width: '100vw', height: '100vh', zIndex: 900, pointerEvents: 'none' }}>
+          <path fill="none" stroke="rgba(0,0,0,.65)" strokeWidth={7} strokeLinecap="round" strokeLinejoin="round" />
+          <path fill="none" stroke="var(--acc)" strokeWidth={3.5} strokeLinecap="round" strokeLinejoin="round" />
+        </svg>,
+        document.body,
+      )}
+    </span>
+  );
 }
 
 const onTable = (c: RCard | undefined, me: number): boolean => !!c && (c.zone === 'Battlefield' || (c.zone === 'Hand' && c.owner === me));
@@ -133,6 +191,7 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
   const k = d.kind;
   const me = v.you;
   const [sel, setSel] = useState<number[]>([]);
+  const hover = useTable((s) => s.hover);
   const [num, setNum] = useState<number | null>(null);
   const mouse = useRef({ x: 300, y: 300 });
   useEffect(() => {
@@ -477,6 +536,8 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
     const { prompt, min, max, cancellable } = k;
     const players = pickOpts.map((r, i) => ({ r, i })).filter(({ r }) => r.player !== undefined);
     const others = pickOpts.map((r, i) => ({ r, i })).filter(({ r }) => r.player === undefined && !(tablePick && onTable(r.card, me)) && !gridPick);
+    // the card under the pointer that a click would choose
+    const pointed = tablePick ? pickOpts.find((r, i) => !sel.includes(i) && onTable(r.card, me) && String(r.card!.id) === hover)?.card?.id : undefined;
     return (
       <div style={box}>
         <h3 className="display" style={{ margin: '0 0 6px', fontSize: 17 }}>{prompt}{min !== 1 || max !== 1 ? ` (choose ${min === max ? min : `${min}–${max}`})` : ''}</h3>
@@ -485,6 +546,9 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
             Click {max === 1 ? 'one' : 'the'} card{max === 1 ? '' : 's'} on the table to choose{max === 1 ? ' it' : ' them'}.
             {sel.length ? ` Chosen: ${sel.map((i) => pickOpts[i]?.label).join(', ')}.` : ''}
           </div>
+        )}
+        {!gridPick && (sel.length > 0 || pointed !== undefined) && (
+          <ChosenArrows cards={[...sel.flatMap((i) => (tablePick && onTable(pickOpts[i]?.card, me) ? [pickOpts[i].card!.id] : [])), ...(pointed !== undefined ? [pointed] : [])]} players={sel.flatMap((i) => (pickOpts[i]?.player !== undefined ? [pickOpts[i].player!] : []))} />
         )}
         {gridPick && <PickGrid cards={pickOpts.map((r, idx) => ({ idx, card: r.card! }))} sel={sel} images={images} toggle={toggle} max={max} />}
         {(players.length > 0 || others.length > 0) && (

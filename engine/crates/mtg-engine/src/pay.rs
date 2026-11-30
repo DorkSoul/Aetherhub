@@ -868,8 +868,10 @@ impl Game {
         let mut demand = [0u32; 6];
         let mut count = |mc: &ManaCost| {
             for sh in &mc.shards {
-                if let Shard::Color { c } = sh {
-                    demand[ManaType::of(*c) as usize] += 1;
+                match sh {
+                    Shard::Color { c } => demand[ManaType::of(*c) as usize] += 1,
+                    Shard::Colorless => demand[ManaType::C as usize] += 1,
+                    _ => {}
                 }
             }
         };
@@ -899,6 +901,20 @@ impl Game {
                 }
             }
         }
+        // {C} asked for by a card's text outside its costs ("you may pay {1}{C}"): the card being paid for, the hand and the battlefield
+        let asks_c = |id: CardId| -> u32 {
+            self.def_of(id)
+                .oracle_text
+                .split(|ch| ch == '.' || ch == '\n')
+                .filter(|s| !s.to_ascii_lowercase().contains("add "))
+                .map(|s| s.matches("{C}").count() as u32)
+                .sum()
+        };
+        let mut text_c = self.pay_for.get().map_or(0, asks_c);
+        for id in self.players[p as usize].hand.iter().chain(self.battlefield.iter().filter(|b| self.cards[b.0 as usize].cur.controller == p)) {
+            text_c += asks_c(*id);
+        }
+        demand[ManaType::C as usize] = demand[ManaType::C as usize].max(text_c);
         let mut supply = [0i32; 6];
         for src in &sources {
             for t in &src.produces {
@@ -924,9 +940,28 @@ impl Game {
                     _ => false,
                 }
         };
+        // among sources whose mana nobody still needs, a permanent that only makes colourless mana and has nothing else
+        // to activate goes before coloured ones: it can only pay generic and colourless costs, so coloured mana stays available
+        // (not a creature, nothing granted to it, and no other way of making mana)
+        let only_c: std::collections::HashSet<CardId> = {
+            let mut bad: std::collections::HashSet<CardId> = std::collections::HashSet::new();
+            let mut all: std::collections::HashSet<CardId> = std::collections::HashSet::new();
+            for src in &sources {
+                all.insert(src.card);
+                if src.produces.is_empty() || src.produces.iter().any(|t| *t != ManaType::C) || !src.cost.is_empty() || src.restrict.is_some() || src.ability >= crate::cast::RESTRICTED_BASE && src.ability < crate::cast::INTRINSIC_BASE {
+                    bad.insert(src.card);
+                }
+            }
+            all.difference(&bad).copied().collect()
+        };
+        let plain_colourless = |src: &ManaSourceOpt| {
+            let c = &self.cards[src.card.0 as usize];
+            let activated = self.def_of(src.card).abilities.iter().filter(|a| matches!(a, Ability::Activated { .. })).count();
+            only_c.contains(&src.card) && !c.cur.types.has(CardType::Creature) && c.cur.granted.is_empty() && activated <= entries.get(&src.card).copied().unwrap_or(1)
+        };
         sources.sort_by_key(|src| {
             let spare = src.produces.iter().map(|t| supply[*t as usize] - demand[*t as usize] as i32).max().unwrap_or(0);
-            (!has_rider(src), spare <= 0, entries.get(&src.card).copied().unwrap_or(1), std::cmp::Reverse(spare))
+            (!has_rider(src), spare <= 0, !plain_colourless(src), entries.get(&src.card).copied().unwrap_or(1), std::cmp::Reverse(spare))
         });
         // Channel: pay 1 life for {C}; tried last so lands are tapped first
         if let Some((t, src)) = self.players[p as usize].life_mana {
@@ -2238,7 +2273,9 @@ pub fn plan_payment_with(sources: &[ManaSourceOpt], cost: &ManaCost, x: u32, poo
             Req::Hybrid(a, b) | Req::PhyrexianHybrid(a, b) => vec![ManaType::of(a), ManaType::of(b)],
             Req::HybridColorless(c) => vec![ManaType::of(c), ManaType::C],
             Req::Phyrexian(c) | Req::HybridGeneric(c) => vec![ManaType::of(c)],
-            Req::Generic | Req::Snow => ManaType::ALL.to_vec(),
+            // generic mana is paid with colourless mana first, so coloured mana stays available
+            Req::Generic => vec![ManaType::C, ManaType::W, ManaType::U, ManaType::B, ManaType::R, ManaType::G],
+            Req::Snow => ManaType::ALL.to_vec(),
         };
         // floating mana first
         for want in wants.iter().filter(|_| !matches!(req, Req::Snow)) {
@@ -2266,7 +2303,12 @@ pub fn plan_payment_with(sources: &[ManaSourceOpt], cost: &ManaCost, x: u32, poo
             // when only generic requirements remain, alternatives of equal size are interchangeable: try one of each size
             let only_generic_left = reqs[i..].iter().all(|r| matches!(r, Req::Generic));
             let mut seen_sizes: Vec<u32> = vec![];
-            for out in &src.outputs {
+            // a source with several choices offers its colourless ones first for a generic requirement
+            let mut outs: Vec<&Vec<(ManaType, u8)>> = src.outputs.iter().collect();
+            if matches!(req, Req::Generic) {
+                outs.sort_by_key(|o| o.iter().any(|(t, _)| *t != ManaType::C));
+            }
+            for out in outs {
                 if !out.iter().any(|(t, _)| wants.contains(t)) {
                     continue;
                 }

@@ -20,6 +20,12 @@
     ],
     "steps": [
       {
+        "tap_for_mana": "Island"
+      },
+      {
+        "tap_for_mana": "Island"
+      },
+      {
         "activate": "Rakish Revelers",
         "ability": 0,
         "targets": [
@@ -155,6 +161,12 @@
       {}
     ],
     "steps": [
+      {
+        "tap_for_mana": "Island"
+      },
+      {
+        "tap_for_mana": "Island"
+      },
       {
         "activate": "Rakish Revelers",
         "ability": 0,

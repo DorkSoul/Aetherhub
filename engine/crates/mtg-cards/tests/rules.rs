@@ -1959,3 +1959,18 @@ fn a_look_given_to_another_player_is_that_players_choice() {
     }
     assert_eq!(asked, Some(1));
 }
+
+/// Paying a generic cost automatically taps a colourless source before a coloured one.
+#[test]
+fn generic_mana_is_paid_from_colourless_sources_first() {
+    let mut g = game();
+    g.add_card("Forest", 0, Zone::Battlefield);
+    g.add_card("Island", 0, Zone::Battlefield);
+    g.add_card("Wastes", 0, Zone::Battlefield);
+    g.add_card("Grizzly Bears", 0, Zone::Hand);
+    g.start_at(0, Step::Main1);
+    g.cast(0, "Grizzly Bears", &[]);
+    assert!(g.card(g.find("Forest", Zone::Battlefield).unwrap()).tapped);
+    assert!(g.card(g.find("Wastes", Zone::Battlefield).unwrap()).tapped);
+    assert!(!g.card(g.find("Island", Zone::Battlefield).unwrap()).tapped);
+}
