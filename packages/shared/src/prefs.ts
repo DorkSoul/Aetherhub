@@ -29,8 +29,6 @@ export interface UserPrefs {
   tintPanels: boolean;
   /** How battlefields and hand strips are drawn: the player-colour wash, green baize, or a coloured playmat per player. */
   tableTheme: 'classic' | 'felt' | 'playmats';
-  /** Table effects: cards lift, turn and cast shadows, and game events are animated on the table. */
-  table3d: boolean;
   /** grid: everyone at once · tab: one opponent at a time · free: the grid with a pan/zoom camera. */
   layout: 'grid' | 'tab' | 'free';
   panel: 'minimal' | 'detailed';
@@ -77,7 +75,6 @@ export const DEFAULT_PREFS: UserPrefs = {
   playerColor: PLAYER_COLORS[0],
   tintPanels: true,
   tableTheme: 'classic',
-  table3d: true,
   layout: 'grid',
   panel: 'minimal',
   sections: 3,

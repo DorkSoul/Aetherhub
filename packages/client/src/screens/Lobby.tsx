@@ -317,6 +317,7 @@ function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; 
             <div className="col" style={{ borderTop: '1px solid var(--line)', paddingTop: 12, gap: 2 }}>
               {toggle('Allow spectators', 'Spectators see everything, including every hand', s.spectators, 'spectators')}
               {toggle('Share spectator chat with players', 'Off keeps spectators in their own channel', s.specChatShared, 'specChatShared')}
+              {rulesMode(s) === 'rules' && toggle('Undo without asking', 'Any player can undo at once. Off (default): the other players are asked first', !!s.freeUndo, 'freeUndo')}
               {type === 'sandbox' && toggle('Only owners touch their stuff', 'Off (default): anyone can act on anything', s.ownersOnly, 'ownersOnly')}
             </div>
             {needsDecks && (

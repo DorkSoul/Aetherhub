@@ -104,6 +104,8 @@ export interface RulesHooks {
   undo: () => void;
   save: () => void;
   canUndo: boolean;
+  /** an AI plays at least one seat */
+  hasAi: boolean;
   endTurn: () => void;
   /** stop passing priority automatically */
   cancelPass: () => void;

@@ -135,6 +135,8 @@ export interface GameSettings {
   spectators: boolean;
   specChatShared: boolean;
   ownersOnly: boolean;
+  /** rules enforced game with several players: an undo happens at once, without the other players agreeing to it */
+  freeUndo?: boolean;
   dungeons: boolean;
   planechase: boolean;
   planarPool: 'host' | 'all';

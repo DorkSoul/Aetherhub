@@ -97,7 +97,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   // The Free view's table is a fixed size for the number of seats (not tied to the window or to the Grid / Tab layout); you zoom and pan around it.
   const world = useMemo(() => (free ? freeWorld(v?.seats.length ?? 2) : size), [free, v?.seats.length, size]);
   const camera = useCamera(free, areaEl, size, world);
-  useCardLean(areaEl, prefs.table3d && !reducedMotion);
+  useCardLean(areaEl, !reducedMotion);
   const camRef = camera.camRef;
   const [drag, setDrag] = useState<Drag | null>(null);
   const dragRef = useRef<Drag | null>(null);
@@ -137,7 +137,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   }, [v]);
 
   const me = v ? mySeat(v) : null;
-  useTableFx(v, areaRef, prefs.table3d && !reducedMotion, me);
+  useTableFx(v, areaRef, !reducedMotion, me);
   const turned = useTurned((s) => s.m);
   // A phone is too narrow for the grid's side-by-side seats, so it always shows one opponent at a time.
   const layout = free ? 'grid' : compact ? 'tab' : prefs.layout;
@@ -779,7 +779,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
     items.push({ kind: 'sub', label: 'Dice', items: diceMenu });
     if (specials) items.push({ kind: 'item', label: planar ? 'Planechase' : 'Specials', run: () => useTable.setState({ modal: { kind: 'specials' } }) });
     if (!spectator && !r) items.push({ kind: 'item', label: 'Tokens', run: () => useTable.setState({ modal: { kind: 'tokens', seat: me! } }) });
-    if (prefs.barDay || v.global.day) items.push({ kind: 'item', label: v.global.day === 'night' ? '☾ Night → Day' : '☀ Day → Night', run: () => send({ type: 'day', value: v.global.day === 'day' ? 'night' : 'day' }) });
+    if ((prefs.barDay && !r) || v.global.day) items.push({ kind: 'item', label: v.global.day === 'night' ? '☾ Night → Day' : '☀ Day → Night', run: () => send({ type: 'day', value: v.global.day === 'day' ? 'night' : 'day' }) });
     if ((host || mode === 'local') && !r) items.push({ kind: 'sub', label: mode === 'local' ? 'Playtest' : 'Host', items: hostMenu });
     if (!r) items.push({ kind: 'sep' }, { kind: 'item', label: 'Leave to main menu', run: exit });
     return items;
@@ -948,7 +948,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
             Tokens
           </button>
         )}
-        {(prefs.barDay || v.global.day) && (
+        {((prefs.barDay && !rules) || v.global.day) && (
           <button className="tb sm" title="Global day/night marker" onClick={() => send({ type: 'day', value: v.global.day === 'day' ? 'night' : 'day' })}>
             {v.global.day === 'night' ? '☾ Night' : '☀ Day'}
           </button>
@@ -1049,7 +1049,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       {/* Table area */}
       <div
         ref={setArea}
-        className={prefs.table3d ? 'fx3d' + (drag?.moved ? ' dragging' : '') : undefined}
+        className={'fx3d' + (drag?.moved ? ' dragging' : '')}
         style={{
           position: 'absolute',
           left: 0,
@@ -1444,7 +1444,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
 
         {/* drag ghost */}
         {ghost && (
-          <DragGhost r={ghost.r} rot={ghost.rot} spring={prefs.table3d && !reducedMotion}>
+          <DragGhost r={ghost.r} rot={ghost.rot} spring={!reducedMotion}>
             <CardImage def={ghost.face ? ghost.def : undefined} back={!ghost.face} sleeve={ghost.sleeve} style={{ width: '100%', height: '100%', borderRadius: 6 }} />
             {dragIds.length > 1 && <div style={{ position: 'absolute', right: -8, top: -8, fontSize: 11, fontWeight: 700, padding: '2px 7px', borderRadius: 9, background: 'var(--acc)', color: 'var(--acc-ink)' }}>+{dragIds.length - 1}</div>}
           </DragGhost>
@@ -1777,45 +1777,62 @@ function viewMenu() {
     send({ type: key, value });
     set({ [key]: value });
   };
+  const rules = useTable.getState().rules;
+  const hasAi = !!rules?.hasAi;
   return [
     ...soloItems(),
-    { kind: 'head' as const, label: 'Layout' },
-    { kind: 'item' as const, label: (p.layout === 'grid' ? '✓ ' : '   ') + 'Grid — everyone at once', run: () => set({ layout: 'grid' }) },
-    { kind: 'item' as const, label: (p.layout === 'tab' ? '✓ ' : '   ') + 'Tab — one opponent at a time', run: () => set({ layout: 'tab' }) },
-    { kind: 'item' as const, label: (p.layout === 'free' ? '✓ ' : '   ') + 'Free — pan & zoom the whole table', run: () => set({ layout: 'free' }) },
-    { kind: 'sep' as const },
-    { kind: 'head' as const, label: 'Panel' },
-    { kind: 'item' as const, label: (p.panel === 'minimal' ? '✓ ' : '   ') + 'Minimal — popup preview', run: () => set({ panel: 'minimal' }) },
-    { kind: 'item' as const, label: (p.panel === 'detailed' ? '✓ ' : '   ') + 'Detailed — side panel', run: () => set({ panel: 'detailed' }) },
+    {
+      kind: 'chips' as const,
+      label: 'Layout: ' + { grid: 'everyone at once', tab: 'one opponent at a time', free: 'pan and zoom the whole table' }[p.layout],
+      chips: [
+        { label: 'Grid', on: p.layout === 'grid', run: () => set({ layout: 'grid' }) },
+        { label: 'Tab', on: p.layout === 'tab', run: () => set({ layout: 'tab' }) },
+        { label: 'Free', on: p.layout === 'free', run: () => set({ layout: 'free' }) },
+      ],
+    },
+    {
+      kind: 'chips' as const,
+      label: 'Panel: ' + (p.panel === 'minimal' ? 'popup preview' : 'side panel'),
+      chips: [
+        { label: 'Minimal', on: p.panel === 'minimal', run: () => set({ panel: 'minimal' }) },
+        { label: 'Detailed', on: p.panel === 'detailed', run: () => set({ panel: 'detailed' }) },
+      ],
+    },
+    {
+      kind: 'chips' as const,
+      label: 'Table: ' + { classic: 'lit in each player\u2019s colour', felt: 'green baize', playmats: 'a mat in each player\u2019s colour' }[p.tableTheme],
+      chips: [
+        { label: 'Classic', on: p.tableTheme === 'classic', run: () => set({ tableTheme: 'classic' }) },
+        { label: 'Felt', on: p.tableTheme === 'felt', run: () => set({ tableTheme: 'felt' }) },
+        { label: 'Playmats', on: p.tableTheme === 'playmats', run: () => set({ tableTheme: 'playmats' }) },
+      ],
+    },
     { kind: 'sep' as const },
     p.layout === 'free'
       ? { kind: 'item' as const, label: 'Hover preview (Free view)', checked: p.freePreview, run: () => set({ freePreview: !p.freePreview }), keep: true }
       : { kind: 'item' as const, label: 'Hover preview', checked: p.preview, run: () => set({ preview: !p.preview }), keep: true },
     { kind: 'number' as const, label: 'Preview size', value: p.previewSize, min: 60, max: 180, step: (x: number, dir: 1 | -1) => x + dir * 10, set: (x: number) => set({ previewSize: Math.round(x) }), format: (x: number) => `${x}%` },
-    ...(useTable.getState().rules
+    ...(rules
       ? [
           { kind: 'sep' as const },
           { kind: 'head' as const, label: 'Rules game' },
           { kind: 'item' as const, label: 'Auto-tap lands to pay for spells', checked: p.autoTap, run: () => set({ autoTap: !p.autoTap }), keep: true },
           { kind: 'item' as const, label: 'Auto-sort the battlefields', checked: p.autoSort, run: () => set({ autoSort: !p.autoSort }), keep: true },
-          { kind: 'item' as const, label: "Slow down other players' actions", checked: p.aiPaceOn, run: () => set({ aiPaceOn: !p.aiPaceOn }), keep: true },
-          ...(p.aiPaceOn ? [{ kind: 'number' as const, label: 'Seconds per action', value: p.aiPaceSeconds, min: 0.01, step: paceStep, set: (x: number) => set({ aiPaceSeconds: Math.round(x * 100) / 100 }), format: (x: number) => `${x}s` }] : []),
+          ...(hasAi ? [{ kind: 'item' as const, label: "Slow down AI's actions", checked: p.aiPaceOn, run: () => set({ aiPaceOn: !p.aiPaceOn }), keep: true }] : []),
+          ...(hasAi && p.aiPaceOn ? [{ kind: 'number' as const, label: 'Seconds per action', value: p.aiPaceSeconds, min: 0.01, step: paceStep, set: (x: number) => set({ aiPaceSeconds: Math.round(x * 100) / 100 }), format: (x: number) => `${x}s` }] : []),
         ]
       : []),
     { kind: 'sep' as const },
     { kind: 'head' as const, label: 'Top bar buttons' },
     { kind: 'item' as const, label: 'Dice', checked: p.barDice, run: () => set({ barDice: !p.barDice }), keep: true },
-    { kind: 'item' as const, label: 'Day / Night', checked: p.barDay, run: () => set({ barDay: !p.barDay }), keep: true },
+    // a rules game shows day and night by itself once the game has them
+    ...(rules ? [] : [{ kind: 'item' as const, label: 'Day / Night', checked: p.barDay, run: () => set({ barDay: !p.barDay }), keep: true }]),
     { kind: 'sep' as const },
+    { kind: 'head' as const, label: 'Appearance' },
     { kind: 'item' as const, label: "Rotate opponents' cards 180°", checked: p.flipOpponents, run: () => set({ flipOpponents: !p.flipOpponents }), keep: true },
     { kind: 'item' as const, label: 'Tint panels in player colour', checked: p.tintPanels, run: () => set({ tintPanels: !p.tintPanels }), keep: true },
-    { kind: 'sep' as const },
-    { kind: 'head' as const, label: 'Table' },
-    { kind: 'item' as const, label: 'Classic — lit in each player\u2019s colour', checked: p.tableTheme === 'classic', run: () => set({ tableTheme: 'classic' }), keep: true },
-    { kind: 'item' as const, label: 'Felt — green baize', checked: p.tableTheme === 'felt', run: () => set({ tableTheme: 'felt' }), keep: true },
-    { kind: 'item' as const, label: 'Playmats — a mat in each player\u2019s colour', checked: p.tableTheme === 'playmats', run: () => set({ tableTheme: 'playmats' }), keep: true },
-    { kind: 'item' as const, label: 'Table effects', checked: p.table3d, run: () => set({ table3d: !p.table3d }), keep: true },
-    ...(seat
+    // the rules untap and draw in a rules game
+    ...(seat && !rules
       ? [
           { kind: 'sep' as const },
           { kind: 'head' as const, label: 'Turn start' },

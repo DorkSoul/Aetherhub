@@ -50,6 +50,10 @@ interface Session {
   /** a saved human-vs-human game waits for the other player to rejoin */
   resume: { record: R.SessionRecord; waitingFor: number } | null;
   undoRequest: { seat: number; steps: number } | null;
+  /** any player's undo happens at once: the others are not asked (chosen in the lobby) */
+  freeUndo: boolean;
+  /** the seat whose undo, made without asking, led to the current epoch */
+  undoBy?: { seat: number; epoch: number };
   /** Just undone: the question the game is back at is asked, not answered by a remembered reaction (that would redo
    *  what was undone straight away). */
   noAutoOnce?: boolean;
@@ -89,6 +93,7 @@ interface StoredSession {
   reactionSeq: number;
   paused: { seat: number } | null;
   resume: { record: R.SessionRecord; waitingFor: number } | null;
+  freeUndo?: boolean;
 }
 
 function makeSession(id: string, setup: R.GameSetup, seats: SeatInfo[], deckName: string, warnings = new Map<number, string[]>()): Session {
@@ -113,6 +118,7 @@ function makeSession(id: string, setup: R.GameSetup, seats: SeatInfo[], deckName
     waiters: [],
     resume: null,
     undoRequest: null,
+    freeUndo: false,
     left: new Set(),
     passing: new Map(),
     reactions: new Map(),
@@ -238,6 +244,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
     reactionSeq: s.reactionSeq,
     paused: s.paused,
     resume: s.resume,
+    freeUndo: s.freeUndo,
   });
 
   /** Write the game to the database now (a finished or failed game is removed instead). Only call it inside `locked`
@@ -295,6 +302,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
       s.reactions = new Map(st.reactions ?? []);
       s.reactionSeq = st.reactionSeq ?? 0;
       s.paused = st.paused ?? null;
+      s.freeUndo = st.freeUndo ?? false;
       s.resume = st.resume ?? null;
       s.pending = st.status === 'running' ? row.record : null;
       sessions.set(s.id, s);
@@ -645,6 +653,10 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
       mySeats: s.seats.flatMap((x, i) => (x.userId !== null && x.userId === s.seats[seat]?.userId ? [i] : [])),
       status: s.status,
       versus: isAi(s) ? 'ai' : 'pvp',
+      /** the seats an AI plays */
+      aiSeats: s.setup.seats.flatMap((x, i) => (x.human ? [] : [i])),
+      /** the seat that just undid without asking (until the game is undone or restarted again) */
+      undoBy: s.undoBy && s.undoBy.epoch === s.epoch ? s.undoBy.seat : null,
       frames,
       seq: s.seq,
       epoch: s.epoch,
@@ -826,6 +838,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
       settings.name,
       warnings,
     );
+    s.freeUndo = !!settings.freeUndo;
     sessions.set(s.id, s);
     begin(s);
     ctx.log(`Rules game started: ${playersOf(s).join(', ')}`, { cat: 'game' });
@@ -983,7 +996,10 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
     if (s.status !== 'running') bad('The game is not running');
     if (s.paused) bad('The game is paused while the rules are broken; finish that first');
     try {
-      if (isAi(s)) await doUndo(s, steps);
+      if (isAi(s) || s.freeUndo) {
+        await doUndo(s, steps);
+        if (!isAi(s)) s.undoBy = { seat, epoch: s.epoch };
+      }
       else s.undoRequest = { seat, steps };
     } catch (e) {
       bad(String((e as Error).message ?? e));
@@ -1173,7 +1189,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
     if (!json) return new Map();
     const record = JSON.parse(json) as R.SessionRecord;
     const users = s.seats.map((x) => x.userId);
-    const cfg = JSON.stringify({ setup: record.setup, users, commands: record.commands });
+    const cfg = JSON.stringify({ setup: record.setup, users, commands: record.commands, freeUndo: s.freeUndo });
     const answers = JSON.stringify(record.log);
     const now = Date.now();
     const summary = JSON.stringify({ opponent: isAi(s) ? s.setup.seats[1].name : s.setup.seats.filter((x) => x.human).map((x) => x.name).join(' vs '), versus: isAi(s) ? 'ai' : 'pvp', answers: record.log.length, turn: s.turn, deck: s.deckName });
@@ -1199,7 +1215,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
     const row = get<{ cfg: string; answers: string; name: string }>(db, 'SELECT cfg, answers, name FROM rules_saves WHERE id = ? AND user_id = ?', Number((req.params as { id: string }).id), uid);
     if (!row) notFound('Save not found');
     if (running(uid) >= MAX_GAMES_PER_USER) bad('Finish or leave your running games first');
-    const cfg = JSON.parse(row!.cfg) as { setup?: R.GameSetup; users?: (number | null)[]; commands?: R.LoggedCommand[] };
+    const cfg = JSON.parse(row!.cfg) as { setup?: R.GameSetup; users?: (number | null)[]; commands?: R.LoggedCommand[]; freeUndo?: boolean };
     if (!cfg.setup || !cfg.users) bad('That save was made by the previous rules engine and can no longer be resumed');
     const record: R.SessionRecord = { setup: cfg.setup!, log: JSON.parse(row!.answers) as R.Choice[], commands: cfg.commands ?? [] };
     const users = cfg.users!;
@@ -1210,6 +1226,7 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
       users.map((u) => ({ userId: u, open: false })),
       row!.name,
     );
+    s.freeUndo = !!cfg.freeUndo;
     sessions.set(s.id, s);
     if (other !== undefined && other !== null) {
       // human vs human: wait for the other player to rejoin (they see it in the open list)

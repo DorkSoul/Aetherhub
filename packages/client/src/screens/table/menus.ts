@@ -447,8 +447,11 @@ export function playerMenu(seat: number): MenuItem[] {
   if (mk.length) I.push({ kind: 'chips', label: 'Remove marker', chips: mk.map((m) => ({ label: m.label, run: () => send({ type: 'customMarker', seat, label: m.label, remove: true }) })) });
   if (seat === me) {
     I.push({ kind: 'sep' });
-    I.push({ kind: 'item', label: 'Untap automatically at turn start', checked: p.autoUntap, run: () => send({ type: 'autoUntap', value: !p.autoUntap }), keep: true });
-    I.push({ kind: 'item', label: 'Draw automatically at turn start', checked: p.autoDraw, run: () => send({ type: 'autoDraw', value: !p.autoDraw }), keep: true });
+    // the rules untap and draw in a rules game
+    if (!useTable.getState().rules) {
+      I.push({ kind: 'item', label: 'Untap automatically at turn start', checked: p.autoUntap, run: () => send({ type: 'autoUntap', value: !p.autoUntap }), keep: true });
+      I.push({ kind: 'item', label: 'Draw automatically at turn start', checked: p.autoDraw, run: () => send({ type: 'autoDraw', value: !p.autoDraw }), keep: true });
+    }
     if (!p.conceded) I.push({ kind: 'item', label: 'Concede', run: () => void askConfirm({ title: 'Concede this game?', text: 'Your cards stay on the table.', confirm: 'Concede', danger: true }).then((ok) => ok && send({ type: 'concede' })), danger: true });
   }
   if (st().host && seat !== me && st().mode === 'online') {

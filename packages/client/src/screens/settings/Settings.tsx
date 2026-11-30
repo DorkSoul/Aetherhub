@@ -137,7 +137,6 @@ function Profile() {
         <Toggle label="Auto untap on my turn" hint="Cards marked “doesn’t untap” are skipped" on={p.autoUntap} set={(v) => setPrefs({ autoUntap: v })} />
         <Toggle label="Auto draw on my turn" hint="Off: your turn starts in the draw step and you draw yourself (D, or drag from your library)" on={p.autoDraw} set={(v) => setPrefs({ autoDraw: v })} />
         <Toggle label="Hover preview popup (Minimal view)" hint="Hold Shift to freeze it" on={p.preview} set={(v) => setPrefs({ preview: v })} />
-        <Toggle label="Table effects" hint="Cards lift, turn over and cast shadows; life changes and new turns are announced on the table" on={p.table3d} set={(v) => setPrefs({ table3d: v })} />
         <Toggle label="Reduce motion" hint="Turns off card, ping and arrow animations" on={p.reduceMotion} set={(v) => setPrefs({ reduceMotion: v })} />
       </section>
       <UsernameSection />

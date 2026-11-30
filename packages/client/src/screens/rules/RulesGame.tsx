@@ -32,6 +32,10 @@ interface State {
   mySeats?: number[];
   status: 'waiting' | 'running';
   versus: 'ai' | 'pvp';
+  /** the seats an AI plays */
+  aiSeats?: number[];
+  /** the seat that just undid without asking the others */
+  undoBy?: number | null;
   frames: Frame[];
   seq: number;
   epoch: number;
@@ -333,7 +337,7 @@ function writeGameId(id: string | null) {
 }
 
 /** A playback unit: the view to show and what happened to get there. */
-type Shown = { view: RView; events: R.Event[]; /** produced by this player's own answer: shown at once */ own?: boolean };
+type Shown = { view: RView; events: R.Event[]; /** produced by this player's own answer: shown at once */ own?: boolean; /** follows a player's answer (this player's or another's), not an AI's action */ human?: boolean };
 
 export default function RulesGame() {
   const compact = useCompact();
@@ -484,12 +488,13 @@ export default function RulesGame() {
       if (epochRef.current !== r.epoch) {
         // a new game (or undo / resume): drop whatever was queued from the old one
         resetPlayback();
+        if (epochRef.current !== null && r.undoBy != null && !(r.mySeats ?? [r.seat]).includes(r.undoBy)) useApp.getState().toast(`${r.names[r.undoBy] ?? 'A player'} took back a move`);
         epochRef.current = r.epoch;
       }
       seqRef.current = r.seq;
       imgs.current = { ...imgs.current, ...r.images };
       if (r.frames.length) {
-        queue.current.push(...r.frames.map((f) => ({ view: f.view, events: f.events, own: f.by === r.seat })));
+        queue.current.push(...r.frames.map((f) => ({ view: f.view, events: f.events, own: f.by === r.seat, human: f.by !== undefined })));
         setReady(false);
       }
       setState(r);
@@ -549,7 +554,8 @@ export default function RulesGame() {
       if (stop) return;
       let next = queue.current.shift();
       const prefs = useApp.getState().me?.prefs;
-      const pace = prefs?.aiPaceOn ? Math.max(0.01, prefs.aiPaceSeconds) * 1000 : null;
+      // only a game with an AI in it is slowed down, and only what the AIs (and the game after them) do
+      const pace = prefs?.aiPaceOn && stateRef.current?.aiSeats?.length ? Math.max(0.01, prefs.aiPaceSeconds) * 1000 : null;
       // a run of single-card untaps (untap step) is shown as one frame, unless the player asked to see every action
       while (pace === null && next && queue.current.length && shownRef.current && onlyUntaps(next.view, queue.current[0].view)) next = queue.current.shift();
       if (!next) {
@@ -570,10 +576,10 @@ export default function RulesGame() {
       const rv = revealsOf(next.events, next.view, logSeq.current);
       if (rv) setReveal(rv);
       // never skip a step; a long backlog just plays a little quicker. The player's own action shows at once; with
-      // "slow down other players' actions" on, every other frame waits exactly that long (one action at a time).
+      // "slow down AI's actions" on, every frame that doesn't follow a player's answer waits exactly that long.
       const backlog = queue.current.length;
       const following = queue.current[0];
-      const delay = following?.own ? 0 : pace !== null ? pace : Math.max(60, frameDelay(prev?.view ?? null, next.view) / (backlog > 30 ? 2 : 1));
+      const delay = following?.own ? 0 : pace !== null && !following?.human ? pace : Math.max(60, frameDelay(prev?.view ?? null, next.view) / (backlog > 30 ? 2 : 1));
       timer = setTimeout(tick, delay);
     };
     tick();
@@ -872,6 +878,7 @@ export default function RulesGame() {
         undo: () => void undoRef.current(),
         save: () => void saveRef.current(),
         canUndo: !state.undoRequest && v.turn > 0,
+        hasAi: !!state.aiSeats?.length,
         endTurn: () => {
           const cur = stateRef.current?.view;
           if (cur) passRef.current({ turn: cur.turn + 1, step: 0 });

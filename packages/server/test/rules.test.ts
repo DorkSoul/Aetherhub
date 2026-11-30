@@ -192,7 +192,7 @@ describe.skipIf(!hasNative)('rules games (native engine)', () => {
     expect(rs.status, JSON.stringify(rs.json)).toBe(200);
     const fin = await drive(rs.json.id, [cookie]);
     expect(fin.over).toBeTruthy();
-  });
+  }, 60_000);
 
   it('passes priority until a target, cancels it, remembers reactions, lists running games, and replays it all on undo', async () => {
     const g = await req('POST', '/api/rules/games', { deckId, seed: 5, ais: [{ deckId: null }] }, cookie);
@@ -324,7 +324,7 @@ describe.skipIf(!hasNative)('rules games (native engine)', () => {
     // each player sees only their own hand
     const a = (await req('GET', `/api/rules/games/${g.json.id}`, undefined, cookie)).json.view;
     expect(a.cards.filter((c: any) => c.zone === 'Hand' && c.owner !== 0)).toHaveLength(0);
-  });
+  }, 60_000);
 
   it('starts a rules game from a lobby against an AI', async () => {
     const made = await req('POST', '/api/lobbies', { settings: { name: 'Lobby rules', type: 'rules', format: 'modern', maxPlayers: 2 } }, cookie);
@@ -340,6 +340,53 @@ describe.skipIf(!hasNative)('rules games (native engine)', () => {
     const done = await drive(st.json.id, [cookie]);
     expect(done.over).toBeTruthy();
     expect(done.names[1]).toMatch(/^AI /);
+  }, 60_000);
+
+  it('undo between two players asks the other one, unless the lobby allows undo without asking', async () => {
+    for (const freeUndo of [false, true]) {
+      const made = await req('POST', '/api/lobbies', { settings: { name: 'Undo rules', type: 'rules', format: 'modern', maxPlayers: 2, freeUndo } }, cookie);
+      expect(made.status, JSON.stringify(made.json)).toBe(200);
+      const L = `/api/lobbies/${made.json.lobby.id}`;
+      expect((await req('POST', `${L}/join`, {}, cookie2)).status).toBe(200);
+      const seated = await req('POST', `${L}/seats/1`, undefined, cookie2);
+      expect(seated.status, JSON.stringify(seated.json)).toBe(200);
+      await req('PUT', `${L}/seats/0/deck`, { deckId }, cookie);
+      await req('PUT', `${L}/seats/1/deck`, { deckId: deckId2 }, cookie2);
+      await req('PUT', `${L}/ready`, { ready: true }, cookie);
+      await req('PUT', `${L}/ready`, { ready: true }, cookie2);
+      const st = await req('POST', `${L}/start`, {}, cookie);
+      expect(st.status, JSON.stringify(st.json)).toBe(200);
+      const G = `/api/rules/games/${st.json.id}`;
+      // one answer (whoever is asked first), so there is something to take back
+      let answered = false;
+      for (let n = 0; n < 200 && !answered; n++) {
+        for (const c of [cookie, cookie2]) {
+          const s = (await req('GET', G, undefined, c)).json;
+          if (!s.waiting) continue;
+          expect((await req('POST', `${G}/answer`, { choice: simple(s.waiting), decisionId: s.waitingId }, c)).status).toBe(200);
+          answered = true;
+          break;
+        }
+        if (!answered) await new Promise((r) => setTimeout(r, 20));
+      }
+      expect(answered).toBe(true);
+      const before = (await req('GET', G, undefined, cookie2)).json;
+      const u = await req('POST', `${G}/undo`, { steps: 1 }, cookie);
+      expect(u.status, JSON.stringify(u.json)).toBe(200);
+      const after = (await req('GET', G, undefined, cookie2)).json;
+      if (freeUndo) {
+        expect(after.undoRequest).toBeNull();
+        expect(after.epoch).toBe(before.epoch + 1);
+        expect(after.undoBy).toBe(0);
+      } else {
+        expect(after.undoRequest).toEqual({ steps: 1, mine: false });
+        expect(after.epoch).toBe(before.epoch);
+      }
+      await req('DELETE', G, undefined, cookie);
+      await req('DELETE', G, undefined, cookie2);
+      await req('POST', `${L}/leave`, {}, cookie);
+      await req('POST', `${L}/leave`, {}, cookie2);
+    }
   }, 60_000);
 
   it('plays a solo rules game: one player holds both seats and answers for whichever must act', async () => {

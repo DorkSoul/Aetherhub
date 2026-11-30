@@ -18,6 +18,7 @@ const SettingsZ = z
     spectators: z.boolean(),
     specChatShared: z.boolean(),
     ownersOnly: z.boolean(),
+    freeUndo: z.boolean(),
     planechase: z.boolean(),
     planarPool: z.enum(['host', 'all']),
     archenemy: z.boolean(),
