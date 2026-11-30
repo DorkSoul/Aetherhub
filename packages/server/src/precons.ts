@@ -38,6 +38,7 @@ export const PRECON_OWNER = 'Pre-constructed';
  */
 export class PreconService {
   private entries: Map<number, PreconEntry> | null = null;
+  private unique: PreconEntry[] | null = null;
   private resolved = new Map<number, Resolved>();
   private summaries: DeckSummary[] | null = null;
   private building: Promise<DeckSummary[]> | null = null;
@@ -62,9 +63,46 @@ export class PreconService {
     this.app.setSetting('precons', on ? '1' : '0');
   }
 
-  /** Number of decks in the bundled file (0 when it is missing). */
+  /** Number of decks that can be listed (0 when the bundled file is missing). */
   available(): number {
-    return this.load().size;
+    return this.listed().length;
+  }
+
+  /**
+   * The decks that are listed: one of each card list. Decks that hold the same cards in the same sections (a
+   * collector's edition, a reprint of an older deck, a version sold elsewhere) count as one deck; the earliest
+   * release is the one listed, and of several released together the one with the shortest name. The others can
+   * still be looked up by id.
+   */
+  private listed(): PreconEntry[] {
+    if (!this.unique) {
+      const best = new Map<string, PreconEntry>();
+      for (const e of this.load().values()) {
+        const key = PreconService.contentKey(e);
+        const cur = best.get(key);
+        if (!cur || PreconService.listedBefore(e, cur)) best.set(key, e);
+      }
+      const keep = new Set(best.values());
+      this.unique = [...this.load().values()].filter((e) => keep.has(e));
+    }
+    return this.unique;
+  }
+
+  /** The deck's cards without their printings: section, name and number of copies, in a fixed order. */
+  static contentKey(e: Pick<PreconEntry, 'cards'>): string {
+    const qty = new Map<string, number>();
+    for (const [section, n, name] of e.cards) {
+      const k = section + '\t' + name.toLowerCase();
+      qty.set(k, (qty.get(k) ?? 0) + n);
+    }
+    return [...qty].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)).map(([k, n]) => k + '\t' + n).join('\n');
+  }
+
+  private static listedBefore(a: PreconEntry, b: PreconEntry): boolean {
+    const da = a.date ?? '9999', db = b.date ?? '9999';
+    if (da !== db) return da < db;
+    if (a.name.length !== b.name.length) return a.name.length < b.name.length;
+    return a.name < b.name;
   }
 
   private load(): Map<number, PreconEntry> {
@@ -164,7 +202,7 @@ export class PreconService {
       const at = this.cardsAt;
       this.building = (async () => {
         const out: DeckSummary[] = [];
-        for (const [i, e] of [...this.load().values()].entries()) {
+        for (const [i, e] of this.listed().entries()) {
           if (i % 20 === 0) await new Promise((r) => setImmediate(r));
           if (this.cardsAt !== at) throw new Error('Card data changed while listing preconstructed decks');
           out.push(this.summary(e));

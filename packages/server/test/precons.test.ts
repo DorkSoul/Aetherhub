@@ -7,6 +7,7 @@ import type { FastifyInstance } from 'fastify';
 const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetherhub-precons-'));
 const PRECON = -12345;
 const BURN = -23456;
+const BURN_COLLECTOR = -34567;
 const preconsFile = path.join(dir, 'precons.json');
 fs.writeFileSync(
   preconsFile,
@@ -39,6 +40,20 @@ fs.writeFileSync(
         cards: [
           ['main', 4, 'Lightning Bolt', 'SLD', '901'],
           ['main', 56, 'Mountain', '2ED', '298'],
+        ],
+      },
+      {
+        id: BURN_COLLECTOR,
+        file: 'Burn_Collector_TEST',
+        name: "Burn Test Collector's Edition",
+        code: 'TST',
+        type: 'Theme Deck',
+        date: '2024-01-01',
+        format: 'freeform',
+        cards: [
+          ['main', 28, 'Mountain', '2ED', '298'],
+          ['main', 4, 'Lightning Bolt', '2ED', '161'],
+          ['main', 28, 'Mountain', '2ED', '299'],
         ],
       },
     ],
@@ -87,6 +102,13 @@ describe('preconstructed decks', () => {
     expect(list).toHaveLength(2);
     expect(list[0]).toMatchObject({ id: PRECON, name: 'Angelic Test', format: 'commander', cardCount: 32, colors: ['W'], precon: { type: 'Commander Deck', set: 'TST', missing: ['No Such Card Anywhere'], formats: ['commander'] } });
     expect((await req('GET', '/api/decks', undefined, bob)).json.some((d: { id: number }) => d.id === PRECON)).toBe(false);
+  });
+
+  it('list one deck for each card list: another edition of the same cards is left out but still opens', async () => {
+    const list = (await req('GET', '/api/precons', undefined, bob)).json as { id: number; name: string }[];
+    expect(list.map((d) => d.id)).not.toContain(BURN_COLLECTOR);
+    expect(list.filter((d) => d.name.startsWith('Burn Test')).map((d) => d.name)).toEqual(['Burn Test']);
+    expect(ctx.decks.precons.contents(BURN_COLLECTOR)?.name).toBe("Burn Test Collector's Edition");
   });
 
   it('list every format they are legal in, under the narrowest one when they have no format of their own', async () => {
