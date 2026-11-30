@@ -47,8 +47,9 @@
     /* A box turned in depth is drawn as a picture first and then placed, and some browsers draw that picture at the
        box's own size whatever it is scaled to afterwards, which blurs. So the lifted card is laid out and drawn --ss
        times too large (a larger box, its contents zoomed to match) and the transform scales it back down: 1.1 times
-       the card's size in the end, from a picture with detail to spare. */
-    --ss: 3;
+       the card's size in the end, from a picture with detail to spare. Twice is the most that helps: scaled down
+       from a larger picture than that, small text turns jagged. */
+    --ss: 2;
     --z: calc(1.1 * var(--ss));
     inset: calc((1 - var(--z)) * 50%);
     zoom: var(--z);
