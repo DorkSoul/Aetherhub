@@ -21,7 +21,7 @@
 .fx3d .tc3 {
   --edge: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 3px 4px rgba(0, 0, 0, 0.5), 0 9px 16px rgba(0, 0, 0, 0.28);
   box-shadow: var(--edge);
-  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), inset 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), zoom 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.22s ease;
+  transition: box-shadow 0.22s ease;
 }
 .fx3d .tc3.picked {
   box-shadow: 0 0 0 2px var(--acc), 0 0 18px rgba(var(--acc-rgb), 0.6), var(--edge);
@@ -44,11 +44,16 @@
 @media (hover: hover) {
   .fx3d [data-lift]:hover > .tc3 {
     --lifted: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 14px 14px rgba(0, 0, 0, 0.45), 0 30px 40px rgba(0, 0, 0, 0.4);
-    /* The card grows in layout (a larger box, its contents zoomed to match) and only the turn towards the pointer is a
-       transform: a card scaled up inside a transform that has depth is drawn from its small picture and blurs. */
-    inset: -5%;
-    zoom: 1.1;
-    transform: perspective(620px) translateY(var(--rise, 0)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
+    /* A box turned in depth is drawn as a picture first and then placed, and some browsers draw that picture at the
+       box's own size whatever it is scaled to afterwards, which blurs. So the lifted card is laid out and drawn --ss
+       times too large (a larger box, its contents zoomed to match) and the transform scales it back down: 1.1 times
+       the card's size in the end, from a picture with detail to spare. */
+    --ss: 3;
+    --z: calc(1.1 * var(--ss));
+    inset: calc((1 - var(--z)) * 50%);
+    zoom: var(--z);
+    transform: perspective(calc(620px / var(--z))) translateY(calc(var(--rise, 0%) / var(--z))) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(calc(1 / var(--ss)));
+    animation: cardLift 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25);
     box-shadow: var(--lifted);
   }
   .fx3d [data-lift]:hover > .tc3.picked {
@@ -59,6 +64,12 @@
   }
   .fx3d [data-lift]:hover > .tc3::after {
     opacity: 1;
+  }
+  /* the lift starts from the card's own size and place */
+  @keyframes cardLift {
+    from {
+      transform: perspective(calc(620px / var(--z))) scale(calc(1 / var(--z)));
+    }
   }
   /* a hand card rises out of the hand, above its neighbours */
   .fx3d [data-lift='hand']:hover,
@@ -75,6 +86,7 @@
 /* nothing lifts while a card is being dragged over the table */
 .fx3d.dragging [data-lift]:hover > .tc3 {
   transform: none;
+  animation: none;
   inset: 0;
   zoom: 1;
   box-shadow: var(--edge);
@@ -468,6 +480,7 @@ body::before {
   .gameover,
   .hoverprev,
   .ph-on,
+  .fx3d [data-lift]:hover > .tc3,
   .fx3d .life-num,
   .fx3d .chip-pop,
   .fx3d .seat-on,
