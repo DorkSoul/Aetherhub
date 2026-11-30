@@ -54,6 +54,8 @@
     inset: calc((1 - var(--z)) * 50%);
     zoom: var(--z);
     transform: perspective(calc(620px / var(--z))) translateY(calc(var(--rise, 0%) / var(--z))) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)) scale(calc(1 / var(--ss)));
+    /* keeps the oversized picture: without this, Chromium redraws it at the scaled-down size once the lift has ended */
+    will-change: transform;
     animation: cardLift 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25);
     box-shadow: var(--lifted);
   }
