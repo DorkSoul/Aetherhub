@@ -5447,6 +5447,9 @@ pub enum Effect {
         /// the top five cards. You may reveal a creature card from among them and put it into your hand").
         #[serde(default, skip_serializing_if = "LookReveal::is_none")]
         reveal: LookReveal,
+        /// The player whose library it is makes every choice ("target player looks at the top three cards of their library, puts one back"), not the effect's controller.
+        #[serde(default, skip_serializing_if = "is_false")]
+        by_owner: bool,
     },
     AddMana {
         mana: Vec<ManaProduce>,
@@ -6372,6 +6375,9 @@ pub enum Effect {
         /// The found cards enter the battlefield under the effect controller's control instead of the library owner's ("put it onto the battlefield under your control": Dance, Pathetic Marionette).
         #[serde(default, skip_serializing_if = "is_false")]
         under_your_control: bool,
+        /// The player whose library it is chooses the order for `rest_ordered` ("the player puts all other cards revealed this way on the bottom in any order"), not the effect's controller.
+        #[serde(default, skip_serializing_if = "is_false")]
+        by_owner: bool,
     },
     /// Prevent damage until end of turn: all of it (`amount` None) or the next `amount` points; only damage dealt to `to` and/or by `from`
     /// (anything when absent); `combat_only`: only combat damage.

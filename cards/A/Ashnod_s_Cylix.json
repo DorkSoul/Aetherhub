@@ -22,7 +22,7 @@
           },
           "then": [
             {
-              "type": "LookAtTop",
+              "type": "LookAtTop", "by_owner": true,
               "who": { "type": "Target", "idx": 0 },
               "n": { "type": "Fixed", "n": 3 },
               "filter": {},
@@ -43,7 +43,7 @@
               },
               "then": [
                 {
-                  "type": "LookAtTop",
+                  "type": "LookAtTop", "by_owner": true,
                   "who": { "type": "Target", "idx": 0 },
                   "n": { "type": "Fixed", "n": 2 },
                   "filter": {},

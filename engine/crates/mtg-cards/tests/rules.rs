@@ -1926,3 +1926,36 @@ fn a_search_given_to_another_player_is_that_players_choice() {
     assert!(g.card(land).tapped);
     assert_eq!(g.card(land).cur.controller, 1);
 }
+
+/// "Target player looks at the top three cards of their library, puts one of them back": the targeted player picks.
+#[test]
+fn a_look_given_to_another_player_is_that_players_choice() {
+    let mut g = game();
+    g.add_card("Ashnod's Cylix", 0, Zone::Battlefield);
+    for _ in 0..3 {
+        g.add_card("Wastes", 0, Zone::Battlefield);
+    }
+    for name in ["Forest", "Island", "Swamp"] {
+        g.add_card(name, 1, Zone::Library);
+    }
+    g.start_at(0, Step::Main1);
+    assert!(g.act(0, |_, a| matches!(a, Action::Activate { .. })), "the Cylix can be activated");
+    let mut asked = None;
+    for _ in 0..20 {
+        let Some(d) = g.next_decision() else { break };
+        match d.kind {
+            DecisionKind::Priority { .. } => g.apply(Choice::Priority { action: None }).unwrap(),
+            DecisionKind::Pick { purpose: PickPurpose::Targets { .. }, ref options, .. } => {
+                let i = options.iter().position(|o| matches!(o, Opt::Obj { obj: Obj::Player { id: 1 } })).unwrap();
+                g.apply(Choice::Pick { indices: vec![i] }).unwrap();
+            }
+            DecisionKind::Pick { hidden: true, .. } => {
+                asked = Some(d.player);
+                break;
+            }
+            DecisionKind::PayMana { .. } => panic!("the mana should be paid automatically"),
+            other => panic!("unexpected question {other:?}"),
+        }
+    }
+    assert_eq!(asked, Some(1));
+}

@@ -12,7 +12,7 @@
           "type": "Choose", "who": { "type": "Target", "idx": 0 }, "zone": "Hand", "filter": {}, "min": 3, "max": 3,
           "then": [
             { "type": "Move", "what": { "type": "Remembered" }, "to": "Library", "top_of_library": true },
-            { "type": "RearrangeTop", "who": { "type": "Target", "idx": 0 }, "n": { "type": "Fixed", "n": 3 } }
+            { "type": "RearrangeTop", "decider": {"type": "Target", "idx": 0}, "who": { "type": "Target", "idx": 0 }, "n": { "type": "Fixed", "n": 3 } }
           ]
         }
       ]

@@ -23,7 +23,7 @@
    ],
    "effects": [
     {
-     "type": "LookAtTop", "reveal": "All",
+     "type": "LookAtTop", "by_owner": true, "reveal": "All",
      "who": {
       "type": "Target",
       "idx": 0

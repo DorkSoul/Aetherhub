@@ -4663,7 +4663,14 @@ impl Game {
                 });
                 Exec::Wait
             }
-            Effect::LookAtTop { who, n, take, filter, rest, keep_on_top, to, tapped, all, must, random_rest, rest_ordered, top_ordered, rest_top_ordered, face_down, distinct, enters_with, reveal } => {
+            Effect::LookAtTop { who, n, take, filter, rest, keep_on_top, to, tapped, all, must, random_rest, rest_ordered, top_ordered, rest_top_ordered, face_down, distinct, enters_with, reveal, by_owner } => {
+                // who is asked: the effect's controller, or the library's owner
+                let asks = if *by_owner {
+                    let c = ec!();
+                    self.sel_players(who, &c).first().copied().unwrap_or(controller)
+                } else {
+                    controller
+                };
                 // what everybody is shown of the cards `who` looked at, once it is known which were taken
                 let show = |g: &mut Game, who: PlayerId, looked: &[CardId], taken: &[CardId]| match reveal {
                     LookReveal::None => {}
@@ -4682,7 +4689,7 @@ impl Game {
                                 // the controller picks the order, top card of the group first
                                 ctx.sub = Some(Sub::BottomOrder { cards: left.clone() });
                                 self.pending = Some(Decision {
-                                    player: controller,
+                                    player: asks,
                                     kind: DecisionKind::Pick {
                                         prompt: "Put these cards on the bottom of the library: choose the order, topmost first".into(),
                                         source: Some(source),
@@ -4774,7 +4781,7 @@ impl Game {
                         if picked.len() >= 2 {
                             ctx.sub = Some(Sub::LookTopOrder { cards: picked.clone(), left, rest });
                             self.pending = Some(Decision {
-                                player: controller,
+                                player: asks,
                                 kind: DecisionKind::Pick {
                                     prompt: "Put these cards on top of the library: choose the order, top card first".into(),
                                     source: Some(source),
@@ -4817,7 +4824,7 @@ impl Game {
                         if left.len() >= 2 {
                             ctx.sub = Some(Sub::LookTopOrder { cards: left.clone(), left: vec![], rest });
                             self.pending = Some(Decision {
-                                player: controller,
+                                player: asks,
                                 kind: DecisionKind::Pick {
                                     prompt: "Put the rest back on top of the library: choose the order, top card first".into(),
                                     source: Some(source),
@@ -4915,7 +4922,7 @@ impl Game {
                 }
                 ctx.sub = Some(Sub::LookAtTop { player: p, cards: eligible.clone(), rest: *rest, take: *take, others });
                 self.pending = Some(Decision {
-                    player: controller,
+                    player: asks,
                     kind: DecisionKind::Pick {
                         prompt: "Choose a card".into(),
                         source: Some(source),
@@ -8776,7 +8783,7 @@ impl Game {
                         rest_ordered: false,
                         found_to_bottom: false,
                         cascade_land: false,
-                        under_your_control: false,
+                        under_your_control: false, by_owner: false,
                     },
                     Effect::CastFree { what: Sel::Remembered, may: true, decline_to_bottom: false, decline_to_hand: true, exile_after: false, copy: false, pay: false, by: None, any_mana: false, lands: false, alt: None, extra_mana: None, otherwise: vec![], suspend: false, lock_spells_after: false, on_cast: vec![], after_cast: vec![], bottom_after: false, copies: None, face_choice: false },
                 ];
@@ -11904,7 +11911,7 @@ impl Game {
                 });
                 Exec::Wait
             }
-            Effect::RevealUntil { who, filter, count, to, tapped, rest, rest_random, rest_ordered, found_to_bottom, cascade_land, under_your_control } => {
+            Effect::RevealUntil { who, filter, count, to, tapped, rest, rest_random, rest_ordered, found_to_bottom, cascade_land, under_your_control, by_owner } => {
                 if let Some(Sub::CascadeLand { lands }) = ctx.sub.clone() {
                     ctx.sub = None;
                     if let Some(Choice::Pick { indices }) = self.answer.take() {
@@ -11990,7 +11997,7 @@ impl Game {
                         ctx.remembered = found.iter().map(|c| Obj::card(*c)).collect();
                         ctx.sub = Some(Sub::BottomOrder { cards: others.clone() });
                         self.pending = Some(Decision {
-                            player: controller,
+                            player: if *by_owner { p } else { controller },
                             kind: DecisionKind::Pick {
                                 prompt: "Put the revealed cards on the bottom of the library: choose the order, topmost first".into(),
                                 source: Some(source),

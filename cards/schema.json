@@ -17306,6 +17306,10 @@
               "description": "Take every matching card (no choice).",
               "type": "boolean"
             },
+            "by_owner": {
+              "description": "The player whose library it is makes every choice (\"target player looks at the top three cards of their library, puts one back\"), not the effect's controller.",
+              "type": "boolean"
+            },
             "distinct": {
               "description": "The taken cards must all differ in this respect (\"any number of cards with different powers\": Rip, Spawn Hunter); a later duplicate pick is dropped.",
               "anyOf": [
@@ -22320,6 +22324,10 @@
             "who"
           ],
           "properties": {
+            "by_owner": {
+              "description": "The player whose library it is chooses the order for `rest_ordered` (\"the player puts all other cards revealed this way on the bottom in any order\"), not the effect's controller.",
+              "type": "boolean"
+            },
             "cascade_land": {
               "description": "Cascade: if the controller controls a `StaticEffect::CascadeLandToBattlefield`, they may put a land card from among the revealed cards onto the battlefield tapped before deciding on the found card (Averna, the Chaos Bloom).",
               "type": "boolean"

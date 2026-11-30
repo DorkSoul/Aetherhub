@@ -1255,7 +1255,7 @@ pub(crate) fn keyword_expansion(k: Keyword) -> Option<Ability> {
                     rest_ordered: false,
                     found_to_bottom: false,
                     cascade_land: true,
-                    under_your_control: false,
+                    under_your_control: false, by_owner: false,
                 },
                 Effect::CastFree { what: Sel::Remembered, may: true, decline_to_bottom: true, decline_to_hand: false, exile_after: false, copy: false, pay: false, by: None, any_mana: false, lands: false, alt: None, extra_mana: None, otherwise: vec![], suspend: false, lock_spells_after: false, on_cast: vec![], after_cast: vec![], bottom_after: false, copies: None, face_choice: false },
             ],

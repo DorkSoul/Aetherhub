@@ -10,7 +10,7 @@
       "targets": [ { "what": { "type": "Permanent", "filter": { "types": ["Creature"] } }, "label": "target creature" } ],
       "effects": [
         { "type": "Move", "what": { "type": "Target", "idx": 0 }, "to": "Library" },
-        { "type": "RevealUntil", "who": { "type": "ControllerOf", "of": { "type": "Target", "idx": 0 } }, "filter": { "types": ["Creature"] }, "count": { "type": "Fixed", "n": 1 }, "to": "Battlefield", "rest": "Library", "rest_ordered": true }
+        { "type": "RevealUntil", "by_owner": true, "who": { "type": "ControllerOf", "of": { "type": "Target", "idx": 0 } }, "filter": { "types": ["Creature"] }, "count": { "type": "Fixed", "n": 1 }, "to": "Battlefield", "rest": "Library", "rest_ordered": true }
       ]
     }
   ],
