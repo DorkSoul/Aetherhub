@@ -337,6 +337,18 @@ function writeGameId(id: string | null) {
 }
 
 /** A playback unit: the view to show and what happened to get there. */
+/**
+ * The question as it will look once this answer is in, for answers that are one step of a longer question: putting a
+ * scry card of a mulligan on the bottom or reordering those cards. Null for every other answer.
+ */
+function heldAfter(d: R.Decision, choice: R.Choice): R.Decision | null {
+  const k = d.kind;
+  if (k.t !== 'Mulligan') return null;
+  if (choice.t === 'Pick') return { ...d, kind: { ...k, peek: k.peek.filter((_, i) => !choice.indices.includes(i)) } };
+  if (choice.t === 'Order') return { ...d, kind: { ...k, peek: choice.order.map((i) => k.peek[i]).filter((x) => x !== undefined) } };
+  return null;
+}
+
 type Shown = { view: RView; events: R.Event[]; /** produced by this player's own answer: shown at once */ own?: boolean; /** follows a player's answer (this player's or another's), not an AI's action */ human?: boolean };
 
 export default function RulesGame() {
@@ -415,6 +427,8 @@ export default function RulesGame() {
   /** plays made while the game was busy (the AI acting, the server working): tried in order at this player's next priority */
   const actionQueue = useRef<{ intent: Parameters<NonNullable<ReturnType<typeof useTable.getState>['send']>>[0]; card: number }[]>([]);
   const [queueTick, setQueueTick] = useState(0);
+  // a question answered one step at a time (see heldAfter) stays on screen, as it will look next, until its next step arrives
+  const [held, setHeld] = useState<R.Decision | null>(null);
   /** true while a queued play is being sent, so a refusal drops the rest of the queue */
   const fromQueue = useRef(false);
   /** requests to the server in flight (answers, passes): "Sending…" */
@@ -424,6 +438,13 @@ export default function RulesGame() {
   const holding = useRef(new Set<number>());
   const [layoutTick, setLayoutTick] = useState(0);
   const waitingId = raw?.waiting ? raw.waitingId : 0;
+  useEffect(() => {
+    if (!held) return;
+    if (state?.waiting) return setHeld(null);
+    const t = setTimeout(() => setHeld(null), 3000);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [held, raw, ready]);
   useEffect(() => {
     setPromptHidden(false);
   }, [waitingId]);
@@ -593,6 +614,7 @@ export default function RulesGame() {
     const cur = stateRef.current;
     if (!cur?.waiting || !gameId || !raw) return;
     lastAnswered.current = cur.waitingId;
+    setHeld(heldAfter(cur.waiting, choice));
     setState({ ...raw, waiting: null });
     setSending((n) => n + 1);
     try {
@@ -1481,11 +1503,12 @@ export default function RulesGame() {
               : 'Drag or double-click a card in your hand to play or cast it, double-click a land to add its mana to your pool, or press Pass priority / End turn.'}
           </div>
         );
-        const decision = state?.waiting && v && !state.paused && state.waiting.kind.t !== 'Priority' && (
-          <div data-rules-prompt className="col" style={{ gap: 6 }}>
-            <AboutCard d={state.waiting} v={v} images={state.images ?? {}} small={compact} />
-            <PromptPanel d={state.waiting} v={v} names={state.names} images={state.images} onAnswer={answer} onExplain={(kind, card, other) => explainRef.current(kind, card, other, "That can't be done right now")} onPreviewBlocks={(blocks) => api.post<R.BlockPreview[]>(`api/rules/games/${gameId}/preview-blocks`, { blocks })} />
-            <RememberRow d={state.waiting} v={v} onRemember={(r) => rememberRef.current(r)} />
+        const asked = state?.waiting ?? (state && !state.over && !state.error ? held : null);
+        const decision = state && asked && v && !state.paused && asked.kind.t !== 'Priority' && (
+          <div data-rules-prompt className="col" style={{ gap: 6, pointerEvents: state.waiting ? undefined : 'none' }}>
+            <AboutCard d={asked} v={v} images={state.images ?? {}} small={compact} />
+            <PromptPanel d={asked} v={v} names={state.names} images={state.images} onAnswer={answer} onExplain={(kind, card, other) => explainRef.current(kind, card, other, "That can't be done right now")} onPreviewBlocks={(blocks) => api.post<R.BlockPreview[]>(`api/rules/games/${gameId}/preview-blocks`, { blocks })} />
+            <RememberRow d={asked} v={v} onRemember={(r) => rememberRef.current(r)} />
           </div>
         );
         const errMsg = err && <p style={{ color: 'var(--bad, #e4787a)' }}>{err}</p>;
