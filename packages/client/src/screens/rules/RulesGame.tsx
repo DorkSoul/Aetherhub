@@ -1476,7 +1476,7 @@ export default function RulesGame() {
         );
         const decision = state?.waiting && v && !state.paused && state.waiting.kind.t !== 'Priority' && (
           <div data-rules-prompt className="col" style={{ gap: 6 }}>
-            {v.decision_about && state.waiting.kind.t !== 'Mulligan' && <AboutLine about={v.decision_about} />}
+            <AboutCard d={state.waiting} v={v} images={state.images ?? {}} small={compact} />
             <PromptPanel d={state.waiting} v={v} names={state.names} images={state.images} onAnswer={answer} onExplain={(kind, card, other) => explainRef.current(kind, card, other, "That can't be done right now")} onPreviewBlocks={(blocks) => api.post<R.BlockPreview[]>(`api/rules/games/${gameId}/preview-blocks`, { blocks })} />
             <RememberRow d={state.waiting} v={v} onRemember={(r) => rememberRef.current(r)} />
           </div>
@@ -1606,6 +1606,28 @@ export default function RulesGame() {
 }
 
 /** Which spell or ability a question belongs to, with its text, so a card with several abilities is unambiguous. */
+/** What a question is about, at a glance: the picture of the card that asks it, beside the spell's or ability's text.
+ *  Not for the mulligan (the hand is the subject) or for declaring attackers and blockers (many cards at once). */
+function AboutCard({ d, v, images, small }: { d: R.Decision; v: RView; images: Record<string, string>; small: boolean }) {
+  const k = d.kind;
+  if (k.t === 'Mulligan' || k.t === 'Attackers' || k.t === 'Blockers') return null;
+  const about = v.decision_about ?? null;
+  const id = about?.source ?? ('source' in k ? k.source : null) ?? (k.t === 'AssignDamage' ? k.attacker : null);
+  const card = id == null ? undefined : [...v.cards, ...v.decision_cards, ...(v.revealed ?? [])].find((c) => c.id === id);
+  const shown = card && card.name && !(card.face_down && card.name === 'Face-down creature') ? card : undefined;
+  if (!shown) return about ? <AboutLine about={about} /> : null;
+  const def = defOf(shown, images[shown.name], images['@back:' + shown.name]);
+  const w = small ? 72 : 100;
+  return (
+    <div className="row" data-about-card style={{ gap: 10, alignItems: 'flex-start' }}>
+      <div {...previewProps(def, undefined, 0, 'o:' + shown.id)} style={{ flexShrink: 0 }}>
+        <CardImage def={def} style={{ width: w, height: Math.round((w * 88) / 63), borderRadius: 6 }} />
+      </div>
+      {about ? <AboutLine about={about} /> : <div className="card-box" style={{ padding: '7px 12px', fontSize: 12.5, fontWeight: 600 }}>{shown.name}</div>}
+    </div>
+  );
+}
+
 function AboutLine({ about }: { about: R.DecisionAbout }) {
   return (
     <div className="card-box" style={{ padding: '7px 12px', fontSize: 12.5, color: 'var(--tx3)', maxWidth: 520 }}>
