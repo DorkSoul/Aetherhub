@@ -32,7 +32,7 @@ export function resolveOpt(o: Opt, v: RView, names: string[]): Resolved {
 }
 
 /**
- * Arrows from the question box to what has been chosen for it so far, and to the card a click would choose: cards on the table (`cards`, by id) and players
+ * Arrows from the question box to what has been chosen for it so far: cards on the table (`cards`, by id) and players
  * (`players`, by seat). Drawn over the whole screen, never taking the pointer, and following the box and the cards as they move.
  */
 function ChosenArrows({ cards, players }: { cards: number[]; players: number[] }) {
@@ -191,7 +191,6 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
   const k = d.kind;
   const me = v.you;
   const [sel, setSel] = useState<number[]>([]);
-  const hover = useTable((s) => s.hover);
   const [num, setNum] = useState<number | null>(null);
   const mouse = useRef({ x: 300, y: 300 });
   useEffect(() => {
@@ -536,8 +535,6 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
     const { prompt, min, max, cancellable } = k;
     const players = pickOpts.map((r, i) => ({ r, i })).filter(({ r }) => r.player !== undefined);
     const others = pickOpts.map((r, i) => ({ r, i })).filter(({ r }) => r.player === undefined && !(tablePick && onTable(r.card, me)) && !gridPick);
-    // the card under the pointer that a click would choose
-    const pointed = tablePick ? pickOpts.find((r, i) => !sel.includes(i) && onTable(r.card, me) && String(r.card!.id) === hover)?.card?.id : undefined;
     return (
       <div style={box}>
         <h3 className="display" style={{ margin: '0 0 6px', fontSize: 17 }}>{prompt}{min !== 1 || max !== 1 ? ` (choose ${min === max ? min : `${min}–${max}`})` : ''}</h3>
@@ -547,8 +544,8 @@ export function PromptPanel({ d, v, names, images, onAnswer, onExplain, onPrevie
             {sel.length ? ` Chosen: ${sel.map((i) => pickOpts[i]?.label).join(', ')}.` : ''}
           </div>
         )}
-        {!gridPick && (sel.length > 0 || pointed !== undefined) && (
-          <ChosenArrows cards={[...sel.flatMap((i) => (tablePick && onTable(pickOpts[i]?.card, me) ? [pickOpts[i].card!.id] : [])), ...(pointed !== undefined ? [pointed] : [])]} players={sel.flatMap((i) => (pickOpts[i]?.player !== undefined ? [pickOpts[i].player!] : []))} />
+        {!gridPick && sel.length > 0 && (
+          <ChosenArrows cards={sel.flatMap((i) => (tablePick && onTable(pickOpts[i]?.card, me) ? [pickOpts[i].card!.id] : []))} players={sel.flatMap((i) => (pickOpts[i]?.player !== undefined ? [pickOpts[i].player!] : []))} />
         )}
         {gridPick && <PickGrid cards={pickOpts.map((r, idx) => ({ idx, card: r.card! }))} sel={sel} images={images} toggle={toggle} max={max} />}
         {(players.length > 0 || others.length > 0) && (
