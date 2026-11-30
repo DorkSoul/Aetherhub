@@ -21,7 +21,7 @@
 .fx3d .tc3 {
   --edge: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 3px 4px rgba(0, 0, 0, 0.5), 0 9px 16px rgba(0, 0, 0, 0.28);
   box-shadow: var(--edge);
-  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.22s ease;
+  transition: transform 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), inset 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), zoom 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.22s ease;
 }
 .fx3d .tc3.picked {
   box-shadow: 0 0 0 2px var(--acc), 0 0 18px rgba(var(--acc-rgb), 0.6), var(--edge);
@@ -44,8 +44,11 @@
 @media (hover: hover) {
   .fx3d [data-lift]:hover > .tc3 {
     --lifted: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 14px 14px rgba(0, 0, 0, 0.45), 0 30px 40px rgba(0, 0, 0, 0.4);
-    /* flat (no turn in depth), so the browser redraws the card sharp at its lifted size */
-    transform: translateY(var(--rise, 0)) scale(var(--lift, 1.1));
+    /* The card grows in layout (a larger box, its contents zoomed to match) and only the turn towards the pointer is a
+       transform: a card scaled up inside a transform that has depth is drawn from its small picture and blurs. */
+    inset: -5%;
+    zoom: 1.1;
+    transform: perspective(620px) translateY(var(--rise, 0)) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg));
     box-shadow: var(--lifted);
   }
   .fx3d [data-lift]:hover > .tc3.picked {
@@ -64,16 +67,16 @@
   }
   .fx3d [data-lift='hand'] > .tc3 {
     --rise: -13%;
-    --lift: 1.1;
   }
   .fx3d [data-lift='handTop'] > .tc3 {
     --rise: 13%;
-    --lift: 1.1;
   }
 }
 /* nothing lifts while a card is being dragged over the table */
 .fx3d.dragging [data-lift]:hover > .tc3 {
   transform: none;
+  inset: 0;
+  zoom: 1;
   box-shadow: var(--edge);
 }
 .fx3d.dragging [data-lift]:hover > .tc3::after {

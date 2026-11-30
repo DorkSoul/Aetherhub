@@ -28,7 +28,7 @@ export interface TCardProps {
   /** Local "show the other side" toggle (hand cards, meld pieces, cards you can't act on). */
   turned?: boolean;
   onTurn?: () => void;
-  /** How the card answers the pointer when table effects are on: battlefield cards lift towards it, hand cards rise out of
+  /** How the card answers the pointer when table effects are on: battlefield cards lift and lean towards it, hand cards rise out of
    *  the hand (`handTop`: a hand along the top edge, which rises downwards). */
   lift?: 'bf' | 'hand' | 'handTop';
 }
@@ -145,7 +145,7 @@ export const TCard = memo(function TCard(p: TCardProps & { onDown: (e: React.Poi
         touchAction: 'none',
       }}
     >
-      {/* the card itself: this is what lifts and carries the shadow, so the box above keeps its place for the pointer */}
+      {/* the card itself: this is what lifts, leans and carries the shadow, so the box above keeps its place for the pointer */}
       <div className={'tc3' + (p.mulliganPick ? ' mull' : p.selected ? ' picked' : '')}>
       {/* a pile of identical cards fans out sideways: up to four copies peek out to the right, behind the top card */}
       {p.onBf &&
