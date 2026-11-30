@@ -5,7 +5,7 @@ import type { GameView, Rect } from '@aetherhub/shared';
 import { attachLean } from '../../lib/lean';
 
 /**
- * The card under the pointer leans towards it, and a light follows the pointer across its face: the card's box is
+ * The card under the pointer lifts (fx.css), and a light follows the pointer across its face: the card's box is
  * `[data-lift]` and the properties go on its inner `.tc3` element (see lib/lean.ts).
  */
 export function useCardLean(area: HTMLElement | null, enabled: boolean) {
