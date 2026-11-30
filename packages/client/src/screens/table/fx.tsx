@@ -105,17 +105,37 @@ function lifeFloater(box: HTMLElement, seat: number, delta: number, live: Map<nu
   live.set(seat, { el, sum, at: now });
 }
 
-/** A band across the table naming whose turn has started. */
+/** The part of the play area the battlefields on screen cover together (the whole area when none is in view). */
+function battlefieldsBox(area: HTMLElement): { left: number; top: number; width: number; height: number } {
+  const a = area.getBoundingClientRect();
+  let l = Infinity, t = Infinity, r = -Infinity, b = -Infinity;
+  area.querySelectorAll('[data-bf]').forEach((bf) => {
+    const q = bf.getBoundingClientRect();
+    const x0 = Math.max(q.left, a.left), y0 = Math.max(q.top, a.top), x1 = Math.min(q.right, a.right), y1 = Math.min(q.bottom, a.bottom);
+    if (x1 <= x0 || y1 <= y0) return;
+    l = Math.min(l, x0);
+    t = Math.min(t, y0);
+    r = Math.max(r, x1);
+    b = Math.max(b, y1);
+  });
+  return r > l && b > t ? { left: l, top: t, width: r - l, height: b - t } : { left: a.left, top: a.top, width: a.width, height: a.height };
+}
+
+/** A band over the middle of the battlefields naming whose turn has started. It never takes the pointer, and a newer
+ *  band takes the place of one still showing at once (without unfolding again). */
 function turnBanner(area: HTMLElement, title: string, sub: string, color: string, mine: boolean) {
-  document.querySelectorAll('.turnbanner').forEach((b) => b.remove());
-  const r = area.getBoundingClientRect();
+  const old = document.querySelectorAll('.turnbanner');
+  const replacing = old.length > 0;
+  old.forEach((b) => b.remove());
+  const r = battlefieldsBox(area);
   const el = document.createElement('div');
   el.className = 'turnbanner';
   el.setAttribute('aria-hidden', 'true');
   Object.assign(el.style, {
     position: 'fixed',
     left: `${r.left}px`,
-    top: `${r.top + r.height * 0.36}px`,
+    top: `${r.top + r.height / 2}px`,
+    translate: '0 -50%',
     width: `${r.width}px`,
     zIndex: '890',
     pointerEvents: 'none',
@@ -139,12 +159,12 @@ function turnBanner(area: HTMLElement, title: string, sub: string, color: string
   Object.assign(big.style, { font: `600 ${mine ? 40 : 26}px/1.1 var(--display)`, maxWidth: '80%', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' } satisfies Partial<CSSStyleDeclaration>);
   el.append(small, big);
   document.body.appendChild(el);
-  const total = mine ? 1500 : 1050;
+  const total = mine ? 3200 : 2600;
   const a = el.animate(
     [
-      { opacity: 0, transform: 'scaleY(.2)', letterSpacing: '6px' },
-      { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0px', offset: 0.16 },
-      { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0.5px', offset: 0.8 },
+      replacing ? { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0px' } : { opacity: 0, transform: 'scaleY(.2)', letterSpacing: '6px' },
+      { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0px', offset: 240 / total },
+      { opacity: 1, transform: 'scaleY(1)', letterSpacing: '0.5px', offset: 1 - 450 / total },
       { opacity: 0, transform: 'scaleY(.6)', letterSpacing: '2px' },
     ],
     { duration: total, easing: 'cubic-bezier(.2,.8,.2,1)', fill: 'both' },
@@ -160,7 +180,6 @@ function turnBanner(area: HTMLElement, title: string, sub: string, color: string
 export function useTableFx(v: GameView | null, root: RefObject<HTMLElement | null>, enabled: boolean, me: number | null) {
   const last = useRef<GameView | null>(null);
   const floaters = useRef(new Map<number, Floater>());
-  const bannerAt = useRef(0);
   useEffect(() => {
     const prev = last.current;
     last.current = v;
@@ -183,14 +202,10 @@ export function useTableFx(v: GameView | null, root: RefObject<HTMLElement | nul
         area.querySelector(`[data-seat="${i}"] [data-bf]`)?.animate([{ boxShadow: 'inset 0 0 0 0 rgba(255,70,60,0)' }, { boxShadow: 'inset 0 0 80px 8px rgba(255,70,60,.42)', offset: 0.22 }, { boxShadow: 'inset 0 0 0 0 rgba(255,70,60,0)' }], { duration: 560, easing: 'ease-out' });
     });
     if (v.stage !== 'ended' && (v.turn.active !== prev.turn.active || v.turn.n !== prev.turn.n)) {
+      // turns can fly by (a fast AI): the band always names the turn that is on now
       const mine = v.turn.active === me;
-      const now = Date.now();
-      // other players' turns can fly by (a fast AI): only one band at a time, and none for a turn that follows at once
-      if (mine || now - bannerAt.current > 500) {
-        const p = v.seats[v.turn.active];
-        if (p) turnBanner(area, mine ? 'Your turn' : `${p.name}’s turn`, `Turn ${v.turn.n}`, p.color, mine);
-        bannerAt.current = now;
-      }
+      const p = v.seats[v.turn.active];
+      if (p) turnBanner(area, mine ? 'Your turn' : `${p.name}’s turn`, `Turn ${v.turn.n}`, p.color, mine);
     }
   }, [v, enabled, me, root]);
   useEffect(
