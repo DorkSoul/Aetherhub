@@ -21,7 +21,8 @@
 .fx3d .tc3 {
   --edge: 0 1.5px 0 rgba(0, 0, 0, 0.7), 0 3px 4px rgba(0, 0, 0, 0.5), 0 9px 16px rgba(0, 0, 0, 0.28);
   box-shadow: var(--edge);
-  transition: inset 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), zoom 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.25), box-shadow 0.22s ease;
+  /* eases straight to the lifted size: an overshoot would land on whole pixels and show as a jump at the end */
+  transition: inset 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), zoom 0.2s cubic-bezier(0.2, 0.8, 0.2, 1), box-shadow 0.22s ease;
 }
 .fx3d .tc3.picked {
   box-shadow: 0 0 0 2px var(--acc), 0 0 18px rgba(var(--acc-rgb), 0.6), var(--edge);
