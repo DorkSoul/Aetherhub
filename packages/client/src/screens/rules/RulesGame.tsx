@@ -2,7 +2,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { DUNGEONS, type rules as R } from '@aetherhub/shared';
+import { DUNGEONS, PLAYER_COLORS, type LogView, type rules as R } from '@aetherhub/shared';
 import { api, ApiError } from '../../lib/api';
 import { useApp } from '../../lib/store';
 import { askConfirm, askText } from '../../ui/dialogs';
@@ -10,6 +10,7 @@ import { CardImage, Chevron, previewProps, useCompact, useMenu, type MenuItem } 
 import { RichLabel } from './mana';
 import { AfterGameButtons } from '../afterGame';
 import { unmarkDragged } from '../table/flights';
+import { ChatInput, LogList } from '../table/parts';
 import { resetTable, useTable } from '../table/store';
 import { TableView } from '../table/TableView';
 import { defOf, isGridPick, PromptPanel } from './RulesPrompts';
@@ -57,7 +58,16 @@ interface State {
   reactions: Reaction[];
   /** "break the rules": the game is paused while this player fixes it by hand */
   paused: { seat: number; name: string; mine: boolean } | null;
+  /** this player started the game and changes its settings for everyone */
+  isHost?: boolean;
+  settings?: { aiPace: number | null; freeUndo: boolean };
+  chat?: { id: number; seat: number | null; name: string; text: string; at: number }[];
+  /** before the game starts: each seat and whether its player is here */
+  room?: { name: string; state: 'here' | 'away' | 'ai' | 'open' }[] | null;
 }
+
+/** Chat lines as log lines (ids kept apart from the game log's). */
+const chatViews = (chat: NonNullable<State['chat']>): LogView[] => chat.map((c) => ({ id: 1e9 + c.id, at: c.at, actor: c.seat, actorName: c.name, kind: 'chat', text: c.text, priv: false }));
 interface Reaction {
   id: number;
   /** ignore: pass when this is on the stack (prompt '*' = any of the card's stack items) · mute: don't stop just because this ability can be used */
@@ -349,6 +359,56 @@ function heldAfter(d: R.Decision, choice: R.Choice): R.Decision | null {
   return null;
 }
 
+/** Before a game starts (a resumed save, or open seats): who is at the table, who it still waits for, and the chat. */
+function WaitingRoom({ state, onChat, onStart }: { state: State; onChat: (text: string) => void; onStart: () => void }) {
+  const room = state.room ?? [];
+  const away = room.filter((x) => x.state === 'away' || x.state === 'open');
+  const resumed = !room.some((x) => x.state === 'open');
+  const label = { here: 'Here', away: 'Not back yet', ai: 'AI', open: 'Open seat' } as const;
+  const color = { here: 'var(--ok)', away: 'var(--warn, #e0a84f)', ai: 'var(--mu)', open: 'var(--mu2)' } as const;
+  return (
+    <div className="row" style={{ padding: '24px 28px', gap: 24, alignItems: 'stretch', flexWrap: 'wrap', flexGrow: 1, minHeight: 0 }}>
+      <div className="col" style={{ gap: 12, flex: '1 1 340px', maxWidth: 560 }}>
+        <h1 style={{ fontSize: 24, margin: 0 }}>{resumed ? 'Saved game' : 'Waiting for players'}</h1>
+        <div style={{ fontSize: 13.5, color: 'var(--mu)' }}>
+          {away.length
+            ? `Waiting for ${away.map((x) => (x.state === 'open' ? 'an open seat' : x.name)).join(', ')}. ${resumed ? 'They rejoin from Load game or Active lobbies on the main menu.' : 'Players join from Active lobbies on the main menu.'} The game goes on once everyone is here.`
+            : 'Everyone is here: the game is starting.'}
+        </div>
+        <div className="col" style={{ gap: 6 }}>
+          {room.map((x, i) => (
+            <div key={i} className="row" style={{ gap: 12, padding: '10px 14px', borderRadius: 10, background: 'var(--surface)', border: '1px solid var(--line2)' }}>
+              <span className="dot" style={{ background: color[x.state] }} />
+              <span style={{ fontSize: 12, color: 'var(--mu2)', width: 48 }}>Seat {i + 1}</span>
+              <span className="grow" style={{ fontSize: 14, fontWeight: 600, color: x.state === 'open' ? 'var(--mu2)' : 'var(--tx)' }}>
+                {x.name}
+                {(state.mySeats ?? [state.seat]).includes(i) ? ' (you)' : ''}
+              </span>
+              <span style={{ fontSize: 12, color: color[x.state] }}>{label[x.state]}</span>
+            </div>
+          ))}
+        </div>
+        {state.isHost && room.some((x) => x.state === 'away') && (
+          <div className="row" style={{ gap: 10 }}>
+            <button className="tb" onClick={onStart} title="The players who aren't back yet can still rejoin their seats from Load game">
+              Start without them
+            </button>
+          </div>
+        )}
+      </div>
+      <div className="col" style={{ flex: '1 1 300px', maxWidth: 460, minHeight: 280, maxHeight: 520, border: '1px solid var(--line2)', borderRadius: 10, background: 'var(--surface)', overflow: 'hidden' }}>
+        <div style={{ padding: '10px 12px', fontSize: 13, fontWeight: 600, borderBottom: '1px solid var(--line)' }}>Chat</div>
+        {state.chat?.length ? (
+          <LogList log={chatViews(state.chat)} filter="chat" seats={room.map((_, i) => ({ color: PLAYER_COLORS[i % PLAYER_COLORS.length] }))} />
+        ) : (
+          <div className="grow" style={{ padding: 12, fontSize: 12.5, color: 'var(--mu2)' }}>No messages yet.</div>
+        )}
+        <ChatInput onSend={onChat} />
+      </div>
+    </div>
+  );
+}
+
 type Shown = { view: RView; events: R.Event[]; /** produced by this player's own answer: shown at once */ own?: boolean; /** follows a player's answer (this player's or another's), not an AI's action */ human?: boolean };
 
 export default function RulesGame() {
@@ -574,9 +634,9 @@ export default function RulesGame() {
     const tick = () => {
       if (stop) return;
       let next = queue.current.shift();
-      const prefs = useApp.getState().me?.prefs;
-      // only a game with an AI in it is slowed down, and only what the AIs (and the game after them) do
-      const pace = prefs?.aiPaceOn && stateRef.current?.aiSeats?.length ? Math.max(0.01, prefs.aiPaceSeconds) * 1000 : null;
+      // the host's setting, for everyone: only a game with an AI in it is slowed down, and only what the AIs (and the game after them) do
+      const aiPace = stateRef.current?.settings?.aiPace ?? null;
+      const pace = aiPace !== null && stateRef.current?.aiSeats?.length ? Math.max(0.01, aiPace) * 1000 : null;
       // a run of single-card untaps (untap step) is shown as one frame, unless the player asked to see every action
       while (pace === null && next && queue.current.length && shownRef.current && onlyUntaps(next.view, queue.current[0].view)) next = queue.current.shift();
       if (!next) {
@@ -647,6 +707,43 @@ export default function RulesGame() {
   };
   const clearQueueRef = useRef(clearQueue);
   clearQueueRef.current = clearQueue;
+  /** Take back one queued play or tap (the card's), or all of them (null). */
+  const unqueue = (iid: string | null) => {
+    if (iid === null) return clearQueue(null);
+    const id = Number(iid);
+    const before = actionQueue.current.length;
+    actionQueue.current = actionQueue.current.filter((q) => q.card !== id);
+    if (actionQueue.current.length === before) return;
+    unmarkDragged([iid]);
+    optimistic.current.delete(id);
+    placed.current.delete(id);
+    setQueueTick((t) => t + 1);
+    setLayoutTick((t) => t + 1);
+  };
+  const unqueueRef = useRef(unqueue);
+  unqueueRef.current = unqueue;
+  const sendChat = async (text: string) => {
+    if (!gameId) return;
+    try {
+      await api.post(`api/rules/games/${gameId}/chat`, { text });
+    } catch (e) {
+      useApp.getState().toast((e as Error).message);
+    }
+  };
+  const sendChatRef = useRef(sendChat);
+  sendChatRef.current = sendChat;
+  /** The host changes the game's settings for everyone (shown at once, confirmed by the next poll). */
+  const hostSet = async (patch: { aiPace?: number | null; freeUndo?: boolean }) => {
+    if (!gameId) return;
+    setState((s) => (s ? { ...s, settings: { aiPace: null, freeUndo: false, ...s.settings, ...patch } } : s));
+    try {
+      await api.post(`api/rules/games/${gameId}/settings`, patch);
+    } catch (e) {
+      useApp.getState().toast((e as Error).message);
+    }
+  };
+  const hostSetRef = useRef(hostSet);
+  hostSetRef.current = hostSet;
   const respondUndo = async (accept: boolean) => {
     if (!gameId) return;
     try {
@@ -891,7 +988,7 @@ export default function RulesGame() {
       ]),
       mode: 'local',
       view,
-      log: logViews(logLines.current),
+      log: [...logViews(logLines.current), ...chatViews(state.chat ?? [])].sort((a, b) => a.at - b.at),
       host: false,
       hostSeat: null,
       undoable: 0,
@@ -901,6 +998,10 @@ export default function RulesGame() {
         save: () => void saveRef.current(),
         canUndo: !state.undoRequest && v.turn > 0,
         hasAi: !!state.aiSeats?.length,
+        hasHumans: state.versus === 'pvp',
+        host: state.isHost ? { aiPace: state.settings?.aiPace ?? null, freeUndo: !!state.settings?.freeUndo, set: (patch) => void hostSetRef.current(patch) } : null,
+        queued: actionQueue.current.map((q) => String(q.card)),
+        unqueue: (iid) => unqueueRef.current(iid),
         endTurn: () => {
           const cur = stateRef.current?.view;
           if (cur) passRef.current({ turn: cur.turn + 1, step: 0 });
@@ -992,6 +1093,11 @@ export default function RulesGame() {
       },
       send: (intent) => {
         const st = stateRef.current;
+        // the table chat is not a game action
+        if (intent.type === 'chat') {
+          if (gameId) void sendChatRef.current(intent.text);
+          return;
+        }
         if (intent.type === 'layout') {
           sizes.current[state.seat] = { ...sizes.current[state.seat], ...(intent.handFrac != null ? { handFrac: intent.handFrac } : {}), ...(intent.cardScale != null ? { cardScale: intent.cardScale } : {}) };
           setLayoutTick((t) => t + 1);
@@ -1428,7 +1534,11 @@ export default function RulesGame() {
           <header className="page-header">
             <button className="tb" onClick={leave}><Chevron />Leave game</button>
           </header>
-          <div style={{ padding: 28, color: 'var(--mu)' }}>{state?.status === 'waiting' ? (state.versus === 'pvp' ? 'Waiting for players to join…' : 'Waiting…') : 'Starting the engine…'}</div>
+          {state?.status === 'waiting' && state.room ? (
+            <WaitingRoom state={state} onChat={(t) => void sendChatRef.current(t)} onStart={() => void api.post(`api/rules/games/${gameId}/start`).catch((e: Error) => useApp.getState().toast(e.message))} />
+          ) : (
+            <div style={{ padding: 28, color: 'var(--mu)' }}>{state?.status === 'waiting' ? 'Waiting…' : 'Starting the engine…'}</div>
+          )}
         </div>
       )}
       {(() => {

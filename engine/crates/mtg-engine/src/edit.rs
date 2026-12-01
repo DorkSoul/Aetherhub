@@ -435,7 +435,9 @@ impl Game {
                 }
             }
         }
+        // the change shows in the views made while the game stays paused, not only once it runs again
         self.layers_dirty = true;
+        self.recompute_layers();
         Ok(())
     }
 

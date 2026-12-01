@@ -38,18 +38,9 @@ export function signOut() {
 
 function MenuRow({ to, onClick, title, sub, icon }: { to?: string; onClick?: () => void; title: string; sub: string; icon: React.ReactNode }) {
   const style: React.CSSProperties = { display: 'flex', alignItems: 'center', gap: 18, padding: '16px 20px', borderRadius: 12, border: '1px solid var(--line2)', background: 'var(--surface)', color: 'var(--tx)', textAlign: 'left', cursor: 'pointer', font: 'inherit', width: '100%' };
-  const Tag = (p: { children: React.ReactNode }) =>
-    onClick ? (
-      <button type="button" className="mrow" style={style} onClick={onClick}>
-        {p.children}
-      </button>
-    ) : (
-      <Link to={to!} className="mrow" style={style}>
-        {p.children}
-      </Link>
-    );
-  return (
-    <Tag>
+  // one element type per row (a component defined in here would be a new type on every render and remount the row)
+  const body = (
+    <>
       <div style={{ width: 44, height: 44, borderRadius: 10, background: 'var(--acc-bg)', display: 'flex', alignItems: 'center', justifyContent: 'center', flexShrink: 0 }}>
         <svg style={{ stroke: 'var(--acc)' }} width="22" height="22" viewBox="0 0 24 24" fill="none" strokeWidth="1.7" aria-hidden="true">
           {icon}
@@ -61,7 +52,16 @@ function MenuRow({ to, onClick, title, sub, icon }: { to?: string; onClick?: () 
         </div>
         <div style={{ fontSize: 13, color: 'var(--mu)', marginTop: 2 }}>{sub}</div>
       </div>
-    </Tag>
+    </>
+  );
+  return onClick ? (
+    <button type="button" className="mrow" style={style} onClick={onClick}>
+      {body}
+    </button>
+  ) : (
+    <Link to={to!} className="mrow" style={style}>
+      {body}
+    </Link>
   );
 }
 

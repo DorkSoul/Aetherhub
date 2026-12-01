@@ -146,16 +146,24 @@ export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: n
     };
   }, [enabled, setCam]);
 
-  // Right-drag pans. A right-click that doesn't move still opens the usual menu: on systems that fire
-  // the context menu on press, it is held back and replayed on release.
+  // Right-drag, middle-drag and Space + left-drag pan the camera (never a single board). A right-click that doesn't move
+  // still opens the usual menu: on systems that fire the context menu on press, it is held back and replayed on release.
   useEffect(() => {
     if (!enabled || !el) return;
-    let drag: { sx: number; sy: number; ox: number; oy: number; moved: boolean; menu: { target: EventTarget; x: number; y: number } | null } | null = null;
+    let drag: { button: number; sx: number; sy: number; ox: number; oy: number; moved: boolean; menu: { target: EventTarget; x: number; y: number } | null } | null = null;
     let suppressUntil = 0;
     let replaying = false;
+    let space = false;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === ' ' && !typing(e.target)) space = e.type === 'keydown';
+    };
+    const onBlur = () => (space = false);
     const onDown = (e: PointerEvent) => {
-      if (e.button !== 2 || (e.target as HTMLElement).closest?.('[data-nopan]')) return;
-      drag = { sx: e.clientX, sy: e.clientY, ox: camRef.current.x, oy: camRef.current.y, moved: false, menu: null };
+      const pans = e.button === 2 || e.button === 1 || (e.button === 0 && space);
+      if (!pans || (e.target as HTMLElement).closest?.('[data-nopan]')) return;
+      // no autoscroll for the middle button
+      if (e.button === 1) e.preventDefault();
+      drag = { button: e.button, sx: e.clientX, sy: e.clientY, ox: camRef.current.x, oy: camRef.current.y, moved: false, menu: null };
     };
     const onMove = (e: PointerEvent) => {
       if (!drag) return;
@@ -165,7 +173,7 @@ export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: n
       setCam((c) => ({ ...c, x: drag!.ox + e.clientX - drag!.sx, y: drag!.oy + e.clientY - drag!.sy }));
     };
     const onUp = (e: PointerEvent) => {
-      if (!drag || e.button !== 2) return;
+      if (!drag || e.button !== drag.button) return;
       const d = drag;
       drag = null;
       setPanning(false);
@@ -192,11 +200,17 @@ export function useCamera(enabled: boolean, el: HTMLElement | null, size: { w: n
     el.addEventListener('contextmenu', onMenu, true);
     window.addEventListener('pointermove', onMove);
     window.addEventListener('pointerup', onUp);
+    window.addEventListener('keydown', onKey);
+    window.addEventListener('keyup', onKey);
+    window.addEventListener('blur', onBlur);
     return () => {
       el.removeEventListener('pointerdown', onDown, true);
       el.removeEventListener('contextmenu', onMenu, true);
       window.removeEventListener('pointermove', onMove);
       window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('keyup', onKey);
+      window.removeEventListener('blur', onBlur);
     };
   }, [enabled, el, setCam]);
 

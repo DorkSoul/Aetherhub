@@ -1279,6 +1279,33 @@ fn rule_break_moves_top_cards_attaches_transforms_and_pumps() {
     assert_eq!(g.players[1].commander_damage.as_slice(), &[(bears, 5)]);
 }
 
+/// A rule break shows at once: the views made while the game is still paused at the same priority have the change.
+#[test]
+fn rule_break_changes_show_before_the_game_runs_again() {
+    let mut g = game();
+    let bears = g.add_card("Grizzly Bears", 1, Zone::Battlefield);
+    g.start_at(0, Step::Main1);
+    g.run();
+    g.apply_edit(0, &EditOp::Control { card: bears, player: 0 }).unwrap();
+    let cv = g.view_for(0).cards.into_iter().find(|c| c.id == bears).unwrap();
+    assert_eq!(cv.controller, 0);
+    g.apply_edit(0, &EditOp::Counters { card: bears, kind: CounterKind::PlusOnePlusOne, delta: 2 }).unwrap();
+    let cv = g.view_for(1).cards.into_iter().find(|c| c.id == bears).unwrap();
+    assert_eq!((cv.power, cv.toughness), (Some(4), Some(4)));
+}
+
+/// A player who has lost sees every hand while the others play on.
+#[test]
+fn a_player_out_of_the_game_sees_every_hand() {
+    let mut g = game();
+    let bolt = g.add_card("Lightning Bolt", 0, Zone::Hand);
+    g.start_at(0, Step::Main1);
+    g.run();
+    assert!(!g.view_for(1).cards.iter().any(|c| c.id == bolt));
+    g.players[1].lost = true;
+    assert!(g.view_for(1).cards.iter().any(|c| c.id == bolt && c.name == "Lightning Bolt"));
+}
+
 /// "Break the rules" does everything the sandbox does: face down, meld, notes, "doesn't untap", markers, dungeons,
 /// commander tax, and taking another player's cards.
 #[test]

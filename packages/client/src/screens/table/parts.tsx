@@ -296,7 +296,7 @@ export function PhaseStrip({ phase, onPick, target = null, compact = false }: { 
 
 // ------------------------------------------------------------------ log
 
-export function LogList({ log, filter, seats }: { log: LogView[]; filter: 'all' | 'act' | 'chat'; seats: Seat[] }) {
+export function LogList({ log, filter, seats }: { log: LogView[]; filter: 'all' | 'act' | 'chat'; seats: Pick<Seat, 'color'>[] }) {
   const end = useRef<HTMLDivElement>(null);
   const list = log.filter((l) => filter === 'all' || (filter === 'chat' ? l.kind === 'chat' : l.kind !== 'chat')).slice(-300);
   useEffect(() => {

@@ -389,6 +389,49 @@ describe.skipIf(!hasNative)('rules games (native engine)', () => {
     }
   }, 60_000);
 
+  it('has a table chat, settings only its host changes, and a resumed save that waits for every player', async () => {
+    const g = await req('POST', '/api/rules/games', { deckId, open: 1, seed: 4 }, cookie);
+    expect(g.status).toBe(200);
+    const G = `/api/rules/games/${g.json.id}`;
+    // before anyone joins: the room and the chat
+    expect((await req('POST', `${G}/chat`, { text: 'hello' }, cookie)).status).toBe(200);
+    let s = (await req('GET', G, undefined, cookie)).json;
+    expect(s.status).toBe('waiting');
+    expect(s.room.map((x: any) => x.state)).toEqual(['here', 'open']);
+    expect(s.chat.map((c: any) => c.text)).toEqual(['hello']);
+    expect((await req('POST', `${G}/join`, { deckId: deckId2 }, cookie2)).status).toBe(200);
+    s = (await req('GET', G, undefined, cookie2)).json;
+    expect(s.isHost).toBe(false);
+    expect(s.chat.map((c: any) => c.text)).toEqual(['hello']);
+    // only the host changes the game's settings, for everyone
+    expect((await req('POST', `${G}/settings`, { aiPace: 1 }, cookie2)).status).toBe(403);
+    expect((await req('POST', `${G}/settings`, { aiPace: 0.5, freeUndo: true }, cookie)).status).toBe(200);
+    expect((await req('GET', G, undefined, cookie2)).json.settings).toEqual({ aiPace: 0.5, freeUndo: true });
+    // a chat message is not a game action: it works mid-game too
+    expect((await req('POST', `${G}/chat`, { text: 'gl hf' }, cookie2)).status).toBe(200);
+    // saved and resumed: the game waits for the other player, who sees it and rejoins
+    for (let n = 0; n < 100 && !(await req('GET', G, undefined, cookie)).json.view; n++) await new Promise((r) => setTimeout(r, 20));
+    const sv = await req('POST', `${G}/save`, { name: 'together' }, cookie);
+    expect(sv.status, JSON.stringify(sv.json)).toBe(200);
+    await req('DELETE', G, undefined, cookie2);
+    await req('DELETE', G, undefined, cookie);
+    const rs = await req('POST', `/api/rules/saves/${sv.json.id}/resume`, {}, cookie);
+    expect(rs.status, JSON.stringify(rs.json)).toBe(200);
+    const R2 = `/api/rules/games/${rs.json.id}`;
+    s = (await req('GET', R2, undefined, cookie)).json;
+    expect(s.status).toBe('waiting');
+    expect(s.isHost).toBe(true);
+    expect(s.settings).toEqual({ aiPace: 0.5, freeUndo: true });
+    expect(s.room.map((x: any) => x.state)).toEqual(['here', 'away']);
+    expect((await req('GET', '/api/rules/active', undefined, cookie2)).json.find((x: any) => x.id === rs.json.id)?.rejoin).toBe(true);
+    expect((await req('GET', '/api/rules/open', undefined, cookie2)).json.map((x: any) => x.id)).toContain(rs.json.id);
+    expect((await req('POST', `${R2}/join`, {}, cookie2)).status).toBe(200);
+    s = (await req('GET', R2, undefined, cookie2)).json;
+    expect(s.status).toBe('running');
+    await req('DELETE', R2, undefined, cookie2);
+    await req('DELETE', R2, undefined, cookie);
+  }, 60_000);
+
   it('plays a solo rules game: one player holds both seats and answers for whichever must act', async () => {
     const made = await req('POST', '/api/lobbies', { settings: { name: 'Solo rules', type: 'rules', format: 'modern', maxPlayers: 2 } }, cookie);
     const L = `/api/lobbies/${made.json.lobby.id}`;

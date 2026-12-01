@@ -95,8 +95,16 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   // Phone-sized screens: compact top bar, no side panel, one opponent at a time, tap a card to see it.
   const compact = useCompact();
   // The Free view's table is a fixed size for the number of seats (not tied to the window or to the Grid / Tab layout); you zoom and pan around it.
-  const world = useMemo(() => (free ? freeWorld(v?.seats.length ?? 2) : size), [free, v?.seats.length, size]);
+  // Boards of players out of the game that this viewer took off the table; one back in the game (an undo) comes back.
+  const hiddenPick = useTable((s) => s.hiddenSeats);
+  const hiddenKey = v ? hiddenPick.filter((i) => i !== mySeat(v) && v.seats[i]?.conceded).join(',') : '';
+  const hidden = useMemo(() => (hiddenKey ? hiddenKey.split(',').map(Number) : []), [hiddenKey]);
+  const world = useMemo(() => (free ? freeWorld((v?.seats.length ?? 2) - hidden.length) : size), [free, v?.seats.length, hidden.length, size]);
   const camera = useCamera(free, areaEl, size, world);
+  // the Free view moves the camera, never a board inside its section: a board moved in another view goes back
+  useEffect(() => {
+    if (free) useTable.setState({ pz: {} });
+  }, [free]);
   useCardLean(areaEl, !reducedMotion);
   const camRef = camera.camRef;
   const [drag, setDrag] = useState<Drag | null>(null);
@@ -142,7 +150,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   // A phone is too narrow for the grid's side-by-side seats, so it always shows one opponent at a time.
   const layout = free ? 'grid' : compact ? 'tab' : prefs.layout;
   const tabLayout = layout === 'tab' && !!v && v.seats.length > 2;
-  const g: Geo | null = useMemo(() => (v ? computeGeo(v, world.w, world.h, layout, tabOpp) : null), [v, world.w, world.h, layout, tabOpp]);
+  const g: Geo | null = useMemo(() => (v ? computeGeo(v, world.w, world.h, layout, tabOpp, hidden) : null), [v, world.w, world.h, layout, tabOpp, hidden]);
   // How far each seat's info column is scrolled; drops onto its piles hit where they are drawn.
   const [infoScroll, setInfoScroll] = useState<Record<number, number>>({});
   const gHit: Geo | null = useMemo(() => {
@@ -268,11 +276,25 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
     e.stopPropagation();
     if (e.button === 1) {
       e.preventDefault();
-      socket.send({ t: 'ping', iid: p.c.iid });
-      if (mode === 'local') useTable.setState({ pings: { ...useTable.getState().pings, [p.c.iid]: Date.now() } });
+      const ping = () => {
+        socket.send({ t: 'ping', iid: p.c.iid });
+        if (mode === 'local') useTable.setState({ pings: { ...useTable.getState().pings, [p.c.iid]: Date.now() } });
+      };
+      if (!free) return ping();
+      // Free view: a middle-drag pans the camera, so only a middle-click that stays put pings
+      const sx = e.clientX;
+      const sy = e.clientY;
+      const up = (u: PointerEvent) => {
+        if (u.button !== 1) return;
+        window.removeEventListener('pointerup', up);
+        if (Math.hypot(u.clientX - sx, u.clientY - sy) < 6) ping();
+      };
+      window.addEventListener('pointerup', up);
       return;
     }
     if (e.button !== 0) return;
+    // Free view: Space + drag pans the camera, not the card
+    if (free && spaceDown.current) return;
     const P = pt(e);
     touchPress.current = e.pointerType === 'touch';
     if (e.pointerType === 'touch') {
@@ -325,10 +347,19 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   const menuFor = (p: CardPlace) => {
     if (!v) return [];
     if (p.zone === 'hand' && p.c.hidden) return handMenu(p.seat);
-    const acts = useTable.getState().rules?.abilities(p.c.iid) ?? [];
+    const rh = useTable.getState().rules;
+    const acts = rh?.abilities(p.c.iid) ?? [];
+    // a play or tap queued for the next priority can be taken back before it is tried
+    const queued: MenuItem[] = rh?.queued.includes(p.c.iid)
+      ? [
+          { kind: 'item', label: 'Cancel queued action', run: () => rh.unqueue(p.c.iid) },
+          ...(rh.queued.length > 1 ? [{ kind: 'item' as const, label: `Cancel all ${rh.queued.length} queued actions`, run: () => rh.unqueue(null) }] : []),
+          { kind: 'sep' },
+        ]
+      : [];
     const base = cardMenu(p.c.iid);
-    if (!acts.length) return base;
-    return [{ kind: 'head' as const, label: p.zone === 'hand' ? 'Play' : 'Activated effects' }, ...acts.map((a) => ({ kind: 'item' as const, label: a.label, run: a.run, sub: a.sub })), { kind: 'sep' as const }, ...base];
+    if (!acts.length) return [...queued, ...base];
+    return [...queued, { kind: 'head' as const, label: p.zone === 'hand' ? 'Play' : 'Activated effects' }, ...acts.map((a) => ({ kind: 'item' as const, label: a.label, run: a.run, sub: a.sub })), { kind: 'sep' as const }, ...base];
   };
 
   // ------------------------------------------------------------------ pointer: battlefield background
@@ -347,6 +378,8 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
     }
     if (e.button === 1 || (e.button === 0 && spaceDown.current)) {
       e.preventDefault();
+      // the Free view's camera pans the whole table instead (see useCamera)
+      if (free) return;
       const cur = pzOf(useTable.getState().pz, seat);
       pan.current = { seat, sx: P.x, sy: P.y, ox: cur.x, oy: cur.y };
       return;
@@ -775,6 +808,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
     items.push({ kind: 'sep' });
     items.push({ kind: 'item', label: 'Log & chat', checked: st.logOpen, run: () => useTable.setState({ logOpen: !useTable.getState().logOpen }) });
     if (tabLayout) items.push({ kind: 'sub', label: 'Show opponent', items: () => v.seats.flatMap((p, i) => (i === me || (me == null && i === 0) ? [] : [{ kind: 'item' as const, label: `${p.name} · ♥ ${p.life}${active === i ? ' · turn' : ''}`, checked: g.order.includes(i), run: () => useTable.setState({ tabOpp: i }) }])) });
+    if (hidden.length) items.push({ kind: 'item', label: `Put removed boards back (${hidden.length})`, run: () => useTable.setState({ hiddenSeats: [] }) });
     items.push({ kind: 'sub', label: 'Settings', items: viewMenu });
     items.push({ kind: 'sub', label: 'Dice', items: diceMenu });
     if (specials) items.push({ kind: 'item', label: planar ? 'Planechase' : 'Specials', run: () => useTable.setState({ modal: { kind: 'specials' } }) });
@@ -1390,6 +1424,11 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                       </button>
                     </div>
                   )}
+                  {p.conceded && s !== me && !tabLayout && (
+                    <button className="mbtn" style={{ pointerEvents: 'auto' }} title="Only on your screen: the other boards get the room" onClick={() => useTable.setState({ hiddenSeats: [...useTable.getState().hiddenSeats.filter((i) => i !== s), s] })}>
+                      Remove board from the table
+                    </button>
+                  )}
                 </div>
               )}
             </div>
@@ -1781,6 +1820,12 @@ function viewMenu() {
   };
   const rules = useTable.getState().rules;
   const hasAi = !!rules?.hasAi;
+  const host = rules?.host ?? null;
+  const hostSet = (patch: { aiPace?: number | null; freeUndo?: boolean }) => {
+    host?.set(patch);
+    // the change reaches the table on the next render
+    setTimeout(() => useMenu.getState().refresh(), 30);
+  };
   return [
     ...soloItems(),
     {
@@ -1820,8 +1865,16 @@ function viewMenu() {
           { kind: 'head' as const, label: 'Rules game' },
           { kind: 'item' as const, label: 'Auto-tap lands to pay for spells', checked: p.autoTap, run: () => set({ autoTap: !p.autoTap }), keep: true },
           { kind: 'item' as const, label: 'Auto-sort the battlefields', checked: p.autoSort, run: () => set({ autoSort: !p.autoSort }), keep: true },
-          ...(hasAi ? [{ kind: 'item' as const, label: "Slow down AI's actions", checked: p.aiPaceOn, run: () => set({ aiPaceOn: !p.aiPaceOn }), keep: true }] : []),
-          ...(hasAi && p.aiPaceOn ? [{ kind: 'number' as const, label: 'Seconds per action', value: p.aiPaceSeconds, min: 0.01, step: paceStep, set: (x: number) => set({ aiPaceSeconds: Math.round(x * 100) / 100 }), format: (x: number) => `${x}s` }] : []),
+        ]
+      : []),
+    // the host's settings for the whole game: they apply to every player
+    ...(host
+      ? [
+          { kind: 'sep' as const },
+          { kind: 'head' as const, label: 'Game (host, for everyone)' },
+          ...(hasAi ? [{ kind: 'item' as const, label: "Slow down AI's actions", checked: host.aiPace !== null, run: () => hostSet({ aiPace: host.aiPace === null ? 0.5 : null }), keep: true }] : []),
+          ...(hasAi && host.aiPace !== null ? [{ kind: 'number' as const, label: 'Seconds per action', value: host.aiPace, min: 0.01, max: 10, step: paceStep, set: (x: number) => hostSet({ aiPace: Math.round(x * 100) / 100 }), format: (x: number) => `${x}s` }] : []),
+          ...(rules!.hasHumans ? [{ kind: 'item' as const, label: 'Undo without asking', hint: 'any player', checked: host.freeUndo, run: () => hostSet({ freeUndo: !host.freeUndo }), keep: true }] : []),
         ]
       : []),
     { kind: 'sep' as const },

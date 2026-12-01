@@ -247,8 +247,10 @@ impl Game {
         let d = self.def_of(id);
         // visibility
         let shown = |z: Zone| self.edit_shown.contains(&(viewer, c.owner, z));
+        // a player out of the game watches the rest of it with every hand open
+        let out = self.over.is_none() && self.players.get(viewer as usize).map_or(false, |p| p.lost || p.conceded);
         let visible = match c.zone {
-            Zone::Hand => c.owner == viewer || shown(Zone::Hand),
+            Zone::Hand => c.owner == viewer || shown(Zone::Hand) || out,
             Zone::Library => self.revealed_top(id, viewer) || shown(Zone::Library),
             Zone::Sideboard => c.owner == viewer,
             Zone::Exile => !c.face_down || c.owner == viewer,

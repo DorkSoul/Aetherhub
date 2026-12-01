@@ -13,12 +13,17 @@ export interface Geo {
   height: number;
 }
 
-export function computeGeo(v: GameView, W: number, H: number, layout: 'grid' | 'tab' | 'free', tabOpp: number | null): Geo {
+/** `hidden`: seats this viewer took off the table (players out of the game); the other boards share their room. */
+export function computeGeo(v: GameView, W: number, H: number, layout: 'grid' | 'tab' | 'free', tabOpp: number | null, hidden: number[] = []): Geo {
   const n = v.seats.length;
   const viewer = typeof v.viewer === 'number' ? v.viewer : 0;
   const tab = layout === 'tab' && n > 2;
   const opp = tabOpp != null && tabOpp !== viewer && tabOpp < n ? tabOpp : (viewer + 1) % n;
-  const slots = tab ? tabSlots(n, viewer, opp, 0, 0, W, H, TABH) : gridSlots(n, viewer, 0, 0, W, H);
+  // the seats still drawn, going round the table from the viewer (who is always drawn)
+  const shown = Array.from({ length: n }, (_, r) => (viewer + r) % n).filter((i) => i === viewer || !hidden.includes(i));
+  const slots = tab
+    ? tabSlots(n, viewer, opp, 0, 0, W, H, TABH)
+    : gridSlots(shown.length, 0, 0, 0, W, H).map((sl) => ({ ...sl, seat: shown[sl.seat] }));
   const areas: Record<number, SeatArea> = {};
   for (const s of slots) {
     const seat = v.seats[s.seat];

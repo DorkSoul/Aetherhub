@@ -95,25 +95,29 @@ describe('sorting a battlefield', () => {
   const bear = (id: number, name = `Bear ${id}`) => card(id, name, 'Creature — Bear', 0, { power: 2, toughness: 2 });
   const land = (id: number) => card(id, `Land ${id}`, 'Land', 0);
 
-  it('keeps the left-to-right order and moves an already tidy board very little', () => {
+  it('keeps the left-to-right order and packs each row against the left edge', () => {
     const cards = [bear(1, 'Zebra'), bear(2, 'Ape'), bear(3, 'Moose')];
     const current: Placed = new Map([[1, { x: 0.1, y: 0 }], [2, { x: 0.5, y: 0 }], [3, { x: 0.8, y: 0 }]]);
     const { pos } = layoutBoard(cards, 2, [], current);
+    expect(pos.get(1)!.x).toBe(0);
     expect(pos.get(1)!.x).toBeLessThan(pos.get(2)!.x);
     expect(pos.get(2)!.x).toBeLessThan(pos.get(3)!.x);
-    for (const id of [1, 2, 3]) expect(Math.abs(pos.get(id)!.x - current.get(id)!.x)).toBeLessThan(0.05);
+    // no gaps: the cards sit side by side
+    expect(pos.get(3)!.x - pos.get(2)!.x).toBeCloseTo(pos.get(2)!.x - pos.get(1)!.x);
+    expect(pos.get(3)!.x).toBeLessThan(0.5);
   });
 
-  it('puts a card in the wrong row in its own row at about the same place, and pushes apart only cards that overlap', () => {
-    const cards = [bear(1), bear(2), land(3)];
-    const current: Placed = new Map([[1, { x: 0.4, y: 0 }], [2, { x: 0.41, y: 0.1 }], [3, { x: 0.6, y: 0.2 }]]);
+  it('puts a card dragged anywhere into its own row, at the left with the others', () => {
+    const cards = [bear(1), bear(2), land(3), land(4)];
+    const current: Placed = new Map([[1, { x: 0.4, y: 0 }], [2, { x: 0.41, y: 0.1 }], [3, { x: 0.05, y: 1 }], [4, { x: 0.9, y: 0.2 }]]);
     const { pos } = layoutBoard(cards, 2, [], current);
-    expect(pos.get(3)).toMatchObject({ y: 1 });
-    expect(Math.abs(pos.get(3)!.x - 0.6)).toBeLessThan(0.05);
-    expect(pos.get(1)!.y).toBe(0);
+    expect(pos.get(3)).toMatchObject({ x: 0, y: 1 });
+    expect(pos.get(4)!.y).toBe(1);
+    expect(pos.get(4)!.x).toBeGreaterThan(0);
+    expect(pos.get(4)!.x).toBeLessThan(0.3);
+    expect(pos.get(1)).toMatchObject({ x: 0, y: 0 });
     expect(pos.get(2)!.y).toBe(0);
-    expect(Math.abs(pos.get(1)!.x - 0.4)).toBeLessThan(0.05);
-    expect(pos.get(2)!.x).toBeGreaterThan(pos.get(1)!.x + 0.05);
+    expect(pos.get(2)!.x).toBeGreaterThan(0.05);
   });
 
   it('sorting twice changes nothing', () => {
@@ -141,7 +145,7 @@ describe('sorting a battlefield', () => {
     const cards = [bear(1), card(2, 'Rancor', 'Enchantment — Aura', 0, { attached_to: 1 })];
     const { pos } = layoutBoard(cards, 2, [], new Map([[1, { x: 0.3, y: 0 }], [2, { x: 0.3, y: 0.5 }]]));
     expect(pos.has(2)).toBe(false);
-    expect(pos.get(1)).toEqual({ x: 0.3, y: 0 });
+    expect(pos.get(1)).toEqual({ x: 0, y: 0 });
   });
 
   it('fans a pile out until it holds 7 cards, then lays them exactly on top of each other; new copies join it', () => {

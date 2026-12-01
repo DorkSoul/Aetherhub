@@ -445,6 +445,8 @@ export function playerMenu(seat: number): MenuItem[] {
   for (const m of mk) I.push({ kind: 'step', label: m.label, value: m.value, dec: () => send({ type: 'customMarker', seat, label: m.label, delta: -1 }), inc: () => send({ type: 'customMarker', seat, label: m.label, delta: 1 }) });
   I.push({ kind: 'input', label: 'Add a marker', placeholder: 'e.g. Speed, Blessing', submit: (t) => send({ type: 'customMarker', seat, label: t }) });
   if (mk.length) I.push({ kind: 'chips', label: 'Remove marker', chips: mk.map((m) => ({ label: m.label, run: () => send({ type: 'customMarker', seat, label: m.label, remove: true }) })) });
+  // a player out of the game: this viewer can take their board off the table so the others get the room
+  if (seat !== me && p.conceded && !useTable.getState().hiddenSeats.includes(seat)) I.push({ kind: 'sep' }, { kind: 'item', label: 'Remove board from the table', hint: 'only you', run: () => useTable.setState({ hiddenSeats: [...useTable.getState().hiddenSeats, seat] }) });
   if (seat === me) {
     I.push({ kind: 'sep' });
     // the rules untap and draw in a rules game

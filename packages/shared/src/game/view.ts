@@ -32,7 +32,8 @@ export function canSee(state: GameState, viewer: Viewer, c: CardInst, seat: numb
       return true;
     case 'hand': {
       const s = state.seats[seat];
-      return seat === viewer || s.handRevealAll || s.handViewers.includes(viewer);
+      // a player who has conceded watches the rest of the game with every hand open, like a spectator
+      return seat === viewer || s.handRevealAll || s.handViewers.includes(viewer) || !!state.seats[viewer]?.conceded;
     }
     case 'library': {
       const s = state.seats[seat];

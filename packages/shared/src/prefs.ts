@@ -60,9 +60,6 @@ export interface UserPrefs {
   deckPanel: boolean;
   /** Deck builder card search: card images (visual spoiler) or a compact list. */
   deckSearchView: 'visual' | 'list';
-  /** Rules game: show the other players' actions one at a time, at most one per `aiPaceSeconds` (off by default). */
-  aiPaceOn: boolean;
-  aiPaceSeconds: number;
   /** Rules game: tap lands automatically to pay for spells (off = always tap by hand). */
   autoTap: boolean;
   /** Rules game: keep every battlefield sorted into its rows as cards come and go (off by default). */
@@ -99,8 +96,6 @@ export const DEFAULT_PREFS: UserPrefs = {
   deckPreviewSize: 100,
   deckPanel: true,
   deckSearchView: 'visual',
-  aiPaceOn: false,
-  aiPaceSeconds: 0.1,
   autoTap: true,
   autoSort: true,
 };

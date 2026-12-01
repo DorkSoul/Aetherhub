@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import type { GameSummary, LobbySummary } from '@aetherhub/shared';
 import { formatName, gameKind, gameTypeLabel } from '@aetherhub/shared';
 import { api } from '../lib/api';
-import { useApp } from '../lib/store';
+import { errMsg, useApp } from '../lib/store';
 import { Modal } from '../ui/ui';
 
 export interface ActiveRulesGame {
@@ -13,6 +13,9 @@ export interface ActiveRulesGame {
   turn: number;
   status: 'waiting' | 'running';
   mine: boolean;
+  /** a resumed save waiting for this player to come back to their seat */
+  rejoin?: boolean;
+  resumed?: boolean;
 }
 
 export const useActiveRulesGames = (enabled = true) =>
@@ -48,6 +51,16 @@ export function ActiveLobbies({ onClose, onJoin }: { onClose: () => void; onJoin
   const lobbies = status?.lobbies ?? [];
   const games = status?.games ?? [];
   const rules = useActiveRulesGames();
+  const nav = useNavigate();
+  const rejoinSave = async (id: string) => {
+    try {
+      await api.post(`api/rules/games/${id}/join`, {});
+      onClose();
+      nav(`/rules?id=${id}`);
+    } catch (e) {
+      useApp.getState().toast(errMsg(e));
+    }
+  };
   const setup = lobbies.filter((l) => l.phase === 'setup');
   const events = lobbies.filter((l) => l.phase !== 'setup');
   const rulesGames = rules.data ?? [];
@@ -100,8 +113,12 @@ export function ActiveLobbies({ onClose, onJoin }: { onClose: () => void; onJoin
           </Row>
         ))}
         {rulesGames.map((g) => (
-          <Row key={g.id} title={g.names.join(' vs ')} sub={`Rules enforced game · ${g.status === 'waiting' ? 'waiting for players' : `turn ${g.turn}`}${g.ais ? ` · ${g.ais} AI` : ''}`}>
-            {g.mine ? (
+          <Row key={g.id} title={g.names.join(' vs ')} sub={`Rules enforced game · ${g.resumed ? 'saved game waiting for its players' : g.status === 'waiting' ? 'waiting for players' : `turn ${g.turn}`}${g.ais ? ` · ${g.ais} AI` : ''}`}>
+            {g.rejoin ? (
+              <button className="tb pri" onClick={() => void rejoinSave(g.id)}>
+                Rejoin your seat
+              </button>
+            ) : g.mine ? (
               <Link to={`/rules?id=${g.id}`} className="tb pri" onClick={onClose}>
                 Rejoin
               </Link>

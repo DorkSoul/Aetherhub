@@ -69,6 +69,8 @@ export interface TableState {
   pz: Record<number, PanZoom>;
   tabOpp: number | null;
   logOpen: boolean;
+  /** boards of players out of the game that this viewer took off the table (only how this screen lays it out) */
+  hiddenSeats: number[];
   logFilter: 'all' | 'act' | 'chat';
   panelTab: 'log' | 'players' | 'rules' | 'game';
   /** Rules games in the detailed view: where the game's prompts are drawn (the side panel's Game tab) */
@@ -106,6 +108,13 @@ export interface RulesHooks {
   canUndo: boolean;
   /** an AI plays at least one seat */
   hasAi: boolean;
+  /** another person plays in this game (undo asks them, unless the host allows undo without asking) */
+  hasHumans: boolean;
+  /** the game's settings, which only its host sees and changes (for everyone) */
+  host: { aiPace: number | null; freeUndo: boolean; set: (patch: { aiPace?: number | null; freeUndo?: boolean }) => void } | null;
+  /** cards with a play or tap queued for this player's next priority, and taking them back */
+  queued: string[];
+  unqueue: (iid: string | null) => void;
   endTurn: () => void;
   /** stop passing priority automatically */
   cancelPass: () => void;
@@ -183,6 +192,7 @@ export const useTable = create<TableState>((set, get) => ({
   pz: {},
   tabOpp: null,
   logOpen: false,
+  hiddenSeats: [],
   logFilter: 'all',
   panelTab: 'log',
   rulesSlot: null,
@@ -228,6 +238,7 @@ export function resetTable() {
     lastHover: null,
     pz: {},
     mullBottom: null,
+    hiddenSeats: [],
   });
 }
 

@@ -158,10 +158,9 @@ function settle(list: RCard[], placed: Placed, seatCount: number, memory?: Remem
 /** "Sort this board": the three automatic rows (creatures, other permanents, lands), with every pile kept together and
  *  laid out as one wide unit. `groups` are the piles there already: a copy of a pile's card that is in no pile joins it
  *  (unless the player took it out of a pile: `loose`), and three or more copies of the same card that are in no pile become
- *  a new pile (`auto`). A tight pile (see `pileTight`) takes one slot, its cards exactly on top of each other. Each card
- *  moves as little as it can: it goes to its row at about where it is now, cards keep their left-to-right order, and only
- *  cards that would overlap are pushed apart; cards with no position yet go after the others in their row. Sorting a
- *  sorted board changes nothing. Returns the position of every card except attached ones, and the piles of this board as
+ *  a new pile (`auto`). A tight pile (see `pileTight`) takes one slot, its cards exactly on top of each other. Each row is
+ *  packed against the left edge with no gaps; cards keep their left-to-right order (where they are now), and cards with no
+ *  position yet go after the others in their row. Sorting a sorted board changes nothing. Returns the position of every card except attached ones, and the piles of this board as
  *  they are now (with the copies that joined them, and the new ones). */
 export function layoutBoard(all: RCard[], seatCount: number, groups: Pile[], current?: Placed, loose?: Set<number>): { pos: Map<number, { x: number; y: number }>; piles: Pile[] } {
   const pitch = slotPitch(seatCount);
@@ -229,12 +228,8 @@ export function layoutBoard(all: RCard[], seatCount: number, groups: Pile[], cur
       row.forEach(({ u }, i) => u.forEach((id, k) => pos.set(id, { x: Math.min(1, xs[i] + k * dx[i] * f), y })));
       continue;
     }
-    // where each unit is, pushed right past the one before it, then back left from the edge
-    row.forEach(({ x }, i) => {
-      const prev = i > 0 ? xs[i - 1] + advance[i - 1] : 0;
-      xs.push(Math.max(prev, x ?? prev));
-    });
-    for (let i = row.length - 1; i >= 0; i--) xs[i] = Math.min(xs[i], i === row.length - 1 ? 1 - fan[i] : xs[i + 1] - advance[i]);
+    // packed from the left edge, one unit after the other
+    row.forEach((_, i) => xs.push(i > 0 ? xs[i - 1] + advance[i - 1] : 0));
     row.forEach(({ u }, i) => u.forEach((id, k) => pos.set(id, { x: Math.max(0, Math.min(1, xs[i] + k * dx[i])), y })));
   }
   return { pos, piles };
