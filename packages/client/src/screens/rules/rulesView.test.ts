@@ -107,6 +107,24 @@ describe('sorting a battlefield', () => {
     expect(pos.get(3)!.x).toBeLessThan(0.5);
   });
 
+  it('spaces cards a tapped card and a small gap apart for the card size drawn, and squeezes only a row that would not fit', () => {
+    const board = { w: 1012, h: 400, cardW: 100, cardH: 140 };
+    const px = (x: number) => x * (board.w - 12 - board.cardW);
+    const three = layoutBoard([bear(1), bear(2), bear(3)], 2, [], new Map([[1, { x: 0, y: 0 }], [2, { x: 0.5, y: 0 }], [3, { x: 0.9, y: 0 }]]), undefined, board).pos;
+    expect(px(three.get(2)!.x - three.get(1)!.x)).toBeCloseTo(146);
+    expect(px(three.get(3)!.x - three.get(2)!.x)).toBeCloseTo(146);
+    // bigger cards, bigger steps
+    const big = layoutBoard([bear(1), bear(2)], 2, [], new Map(), undefined, { ...board, cardW: 150, cardH: 210 }).pos;
+    expect((big.get(2)!.x - big.get(1)!.x) * (board.w - 12 - 150)).toBeCloseTo(216);
+    // more cards than fit: they overlap a little and the row ends at the right edge
+    const many = Array.from({ length: 12 }, (_, i) => bear(i + 1));
+    const tight = layoutBoard(many, 2, [], new Map(), undefined, board).pos;
+    expect(Math.max(...[...tight.values()].map((p) => p.x))).toBeCloseTo(1);
+    const xs = [...tight.values()].map((p) => p.x).sort((a, b) => a - b);
+    expect(px(xs[1] - xs[0])).toBeLessThan(146);
+    expect(px(xs[1] - xs[0])).toBeGreaterThan(70);
+  });
+
   it('puts a card dragged anywhere into its own row, at the left with the others', () => {
     const cards = [bear(1), bear(2), land(3), land(4)];
     const current: Placed = new Map([[1, { x: 0.4, y: 0 }], [2, { x: 0.41, y: 0.1 }], [3, { x: 0.05, y: 1 }], [4, { x: 0.9, y: 0.2 }]]);

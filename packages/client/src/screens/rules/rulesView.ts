@@ -57,9 +57,19 @@ export const pileTight = (p: Pile, n = p.ids.length): boolean => p.mode === 'tig
 const pileKey = (c: RCard): string => `${c.name}|${c.token}|${c.face_down}|${c.power}/${c.toughness}|${c.doors ?? ''}`;
 const ROW_Y = { creature: 0, other: 0.5, land: 1 };
 
+/** A battlefield as the table draws it: its size and its cards' size, in pixels. */
+export type BoardSize = { w: number; h: number; cardW: number; cardH: number };
+/** The gap left between sorted cards, in pixels: a tapped card doesn't cover its neighbour. */
+const SLOT_GAP = 6;
+
 /** A board card's size in board units (positions run 0..1 over the room the card can move in): `pitch` the width of a
- *  tapped card plus a gap, `wide` an untapped card's width plus a gap, `tall` an untapped card's height plus a gap. */
-function slotGeom(seats: number): { pitch: number; wide: number; tall: number } {
+ *  tapped card plus a gap, `wide` an untapped card's width plus a gap, `tall` an untapped card's height plus a gap.
+ *  `b`: the board as it is drawn now; without it, an estimate from the window size. */
+function slotGeom(seats: number, b?: BoardSize): { pitch: number; wide: number; tall: number } {
+  if (b && b.w > 0 && b.cardH > 0) {
+    const xs = Math.max(1, b.w - 12 - b.cardW);
+    return { pitch: (b.cardH + SLOT_GAP) / xs, wide: (b.cardW + SLOT_GAP) / xs, tall: (b.cardH + 4) / Math.max(1, b.h - 12 - b.cardH) };
+  }
   const W = typeof window === 'undefined' ? 1400 : window.innerWidth;
   const H = typeof window === 'undefined' ? 900 : window.innerHeight;
   const cols = seats <= 2 ? 1 : 2;
@@ -71,10 +81,6 @@ function slotGeom(seats: number): { pitch: number; wide: number; tall: number } 
   const xs = Math.max(1, bfW - 12 - w);
   // a tapped card is as wide as the card is tall; leave a gap so it never covers its neighbour
   return { pitch: (ch + 10) / xs, wide: (w + 8) / xs, tall: (ch + 4) / Math.max(1, bfH - 12 - ch) };
-}
-
-function slotPitch(seats: number): number {
-  return slotGeom(seats).pitch;
 }
 
 /** Finds the seat whose side of the table a permanent sits on, as a real table would show it: a battle's protector, a
@@ -96,14 +102,14 @@ const rowY = (c: { types: string }) => (/Land/.test(c.types) ? ROW_Y.land : /Cre
 
 /** Gives permanents that have no position yet a free spot: the first free slot in their row, then in the other rows, then
  *  anywhere on the board; only a completely full board puts a card over another, offset so the one below still shows. */
-function settle(list: RCard[], placed: Placed, seatCount: number, memory?: Remembered): void {
+function settle(list: RCard[], placed: Placed, seatCount: number, memory?: Remembered, boards?: Record<number, BoardSize>): void {
   const here = new Set(list.map((c) => c.id));
   for (const id of [...placed.keys()]) if (!here.has(id)) placed.delete(id);
   const sideOf = sides(list);
   const byController = new Map<number, RCard[]>();
   for (const c of list) byController.set(sideOf(c), [...(byController.get(sideOf(c)) ?? []), c]);
-  for (const cards of byController.values()) {
-    const { pitch, wide, tall } = slotGeom(seatCount);
+  for (const [seat, cards] of byController) {
+    const { pitch, wide, tall } = slotGeom(seatCount, boards?.[seat]);
     // the spot overlaps a card already there (wherever the player put it): closer than a card's width across (a tapped
     // card's when either is tapped) and a card's height down
     let tappedNew = false;
@@ -159,11 +165,13 @@ function settle(list: RCard[], placed: Placed, seatCount: number, memory?: Remem
  *  laid out as one wide unit. `groups` are the piles there already: a copy of a pile's card that is in no pile joins it
  *  (unless the player took it out of a pile: `loose`), and three or more copies of the same card that are in no pile become
  *  a new pile (`auto`). A tight pile (see `pileTight`) takes one slot, its cards exactly on top of each other. Each row is
- *  packed against the left edge with no gaps; cards keep their left-to-right order (where they are now), and cards with no
+ *  packed against the left edge, the cards a tapped card's width and a small gap apart (`board`: the drawn card size), and
+ *  only a row too long for the board squeezes its cards together; cards keep their left-to-right order (where they are now), and cards with no
  *  position yet go after the others in their row. Sorting a sorted board changes nothing. Returns the position of every card except attached ones, and the piles of this board as
  *  they are now (with the copies that joined them, and the new ones). */
-export function layoutBoard(all: RCard[], seatCount: number, groups: Pile[], current?: Placed, loose?: Set<number>): { pos: Map<number, { x: number; y: number }>; piles: Pile[] } {
-  const pitch = slotPitch(seatCount);
+export function layoutBoard(all: RCard[], seatCount: number, groups: Pile[], current?: Placed, loose?: Set<number>, board?: BoardSize): { pos: Map<number, { x: number; y: number }>; piles: Pile[] } {
+  // one tapped card's width and a small gap apart, however much room is left over
+  const pitch = slotGeom(seatCount, board).pitch;
   // an Aura or Equipment is drawn under its host, so it takes no place of its own in a row
   const here = new Set(all.map((c) => c.id));
   const cards = all.filter((c) => c.attached_to == null || !here.has(c.attached_to));
@@ -297,7 +305,7 @@ export function isPermanentCard(c: { types: string }): boolean {
   return /\b(Land|Creature|Artifact|Enchantment|Planeswalker|Battle)\b/.test(c.types) && !/\b(Instant|Sorcery)\b/.test(c.types);
 }
 
-export function toGameView(snap: RView, images: Record<string, string>, names: string[], me: number, gameId: string, wins: number[] | undefined, placed: Placed, optimistic: Placed, memory?: Remembered, queued?: Map<number, number>, handOrder?: number[]): { view: GameView } {
+export function toGameView(snap: RView, images: Record<string, string>, names: string[], me: number, gameId: string, wins: number[] | undefined, placed: Placed, optimistic: Placed, memory?: Remembered, queued?: Map<number, number>, handOrder?: number[], boards?: Record<number, BoardSize>): { view: GameView } {
   const defs: Record<string, CardDef> = {};
   const cards: Record<string, CardView> = {};
   const defFor = (c: RCard): string => {
@@ -419,7 +427,7 @@ export function toGameView(snap: RView, images: Record<string, string>, names: s
     const shown = new Set(seats[me].zones.hand);
     seats[me].zones.hand = [...handOrder.map(String).filter((iid) => shown.has(iid)), ...seats[me].zones.hand.filter((iid) => !handOrder.includes(Number(iid)))];
   }
-  settle([...bf.values()].flat(), placed, snap.players.length, memory);
+  settle([...bf.values()].flat(), placed, snap.players.length, memory, boards);
   if (memory) for (const list of bf.values()) for (const c of list) if (placed.has(c.id)) memory.set(c.id, { ...placed.get(c.id)!, name: c.name });
   for (const list of bf.values()) for (const c of list) Object.assign(cards[String(c.id)], placed.get(c.id));
   snap.players.forEach((p, i) => {

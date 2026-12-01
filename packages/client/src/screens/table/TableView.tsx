@@ -113,6 +113,8 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   const [arrowDraft, setArrowDraft] = useState<{ from: { iid?: string; seat?: number }; x1: number; y1: number; x2: number; y2: number } | null>(null);
   const [offer, setOffer] = useState<{ iids: string[]; x: number; y: number } | null>(null);
   const [pending, setPending] = useState<Record<string, { seat: number; x: number; y: number }>>({});
+  /** cards just dropped: drawn at the drop point at once (no slide from where the drag started) */
+  const [landed, setLanded] = useState<string[]>([]);
   const [panelW, setPanelW] = useState(prefs.panelW);
   const [tabHover, setTabHover] = useState<number | null>(null);
   const spaceDown = useRef(false);
@@ -139,9 +141,20 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
     return () => usePreview.setState({ scale: 1, enabled: true });
   }, [prefs.previewSize, prefs.preview, prefs.freePreview, prefs.layout, detailed]);
 
-  // Pending optimistic positions are cleared when the server view catches up.
+  // Pending optimistic positions are cleared when the view catches up, once the dropped cards have been drawn where they
+  // were dropped: a card the view then puts elsewhere (sorting) moves there from the drop point, not from where it started.
   useEffect(() => {
-    setPending({});
+    let r2 = 0;
+    const r1 = requestAnimationFrame(() => {
+      r2 = requestAnimationFrame(() => {
+        setPending((p) => (Object.keys(p).length ? {} : p));
+        setLanded((l) => (l.length ? [] : l));
+      });
+    });
+    return () => {
+      cancelAnimationFrame(r1);
+      cancelAnimationFrame(r2);
+    };
   }, [v]);
 
   const me = v ? mySeat(v) : null;
@@ -151,6 +164,16 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
   const layout = free ? 'grid' : compact ? 'tab' : prefs.layout;
   const tabLayout = layout === 'tab' && !!v && v.seats.length > 2;
   const g: Geo | null = useMemo(() => (v ? computeGeo(v, world.w, world.h, layout, tabOpp, hidden) : null), [v, world.w, world.h, layout, tabOpp, hidden]);
+  // Each battlefield's size and card size as drawn, for whatever sorts cards on it (only when they change)
+  useEffect(() => {
+    if (!g) return;
+    const boards: Record<number, { w: number; h: number; cardW: number; cardH: number }> = {};
+    for (const s of g.order) {
+      const A = g.areas[s];
+      boards[s] = { w: Math.round(A.bf.w), h: Math.round(A.bf.h), cardW: Math.round(A.card.w), cardH: Math.round(A.card.h) };
+    }
+    if (JSON.stringify(boards) !== JSON.stringify(useTable.getState().boards)) useTable.setState({ boards });
+  }, [g]);
   // How far each seat's info column is scrolled; drops onto its piles hit where they are drawn.
   const [infoScroll, setInfoScroll] = useState<Record<number, number>>({});
   const gHit: Geo | null = useMemo(() => {
@@ -600,6 +623,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       const pend: Record<string, { seat: number; x: number; y: number }> = {};
       ids.forEach((iid, i) => (pend[iid] = { seat: h.seat, ...positions[i] }));
       setPending((p) => ({ ...p, ...pend }));
+      setLanded(ids);
       send({ type: 'move', iids: ids, seat: h.seat, zone: 'battlefield', positions });
     } else if (h.t === 'hand') {
       const hand = v.seats[h.seat].zones.hand;
@@ -607,6 +631,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
       const rest = hand.filter((i) => !ids.includes(i));
       const next = [...rest.slice(0, at), ...ids, ...rest.slice(at)];
       if (next.length === hand.length && next.every((i, k) => i === hand[k])) return;
+      setLanded(ids);
       send({ type: 'move', iids: ids, seat: h.seat, zone: 'hand', pos: at + 1 });
     } else if (h.t === 'pile') {
       if (d.from.zone === h.zone && d.from.seat === h.seat) return;
@@ -1209,7 +1234,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                         lift="bf"
                         turned={!!turned[turnedKey(pl.c)]}
                         onTurn={() => turnCard(pl)}
-                        transition={!prefs.reduceMotion}
+                        transition={!prefs.reduceMotion && !landed.includes(pl.c.iid)}
                         onDown={(e) => onCardDown(e, pl)}
                         onCtx={(e) => openMenuAt(e, () => menuFor(pl))}
                         onDbl={() => activateCard(pl.c.iid, 'battlefield')}
@@ -1258,7 +1283,7 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                         peek={false}
                         onBf={false}
                         lift={def ? (A.top ? 'handTop' : 'hand') : undefined}
-                        transition={!prefs.reduceMotion}
+                        transition={!prefs.reduceMotion && !landed.includes(pl.c.iid)}
                         mulliganPick={!!mullBottom?.includes(pl.c.iid)}
                         turned={!!turned[pl.c.iid]}
                         onTurn={() => turnCard(pl)}

@@ -71,6 +71,8 @@ export interface TableState {
   logOpen: boolean;
   /** boards of players out of the game that this viewer took off the table (only how this screen lays it out) */
   hiddenSeats: number[];
+  /** each battlefield's drawn size and card size in pixels, as laid out now (a rules game sorts cards by it) */
+  boards: Record<number, { w: number; h: number; cardW: number; cardH: number }>;
   logFilter: 'all' | 'act' | 'chat';
   panelTab: 'log' | 'players' | 'rules' | 'game';
   /** Rules games in the detailed view: where the game's prompts are drawn (the side panel's Game tab) */
@@ -193,6 +195,7 @@ export const useTable = create<TableState>((set, get) => ({
   tabOpp: null,
   logOpen: false,
   hiddenSeats: [],
+  boards: {},
   logFilter: 'all',
   panelTab: 'log',
   rulesSlot: null,

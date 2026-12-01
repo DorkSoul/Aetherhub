@@ -416,6 +416,8 @@ export default function RulesGame() {
   // Phones have no side panel: the messages open over the table instead.
   const detailedView = useApp((s) => s.me?.prefs.panel === 'detailed') && !compact;
   const autoSort = useApp((s) => s.me?.prefs.autoSort ?? false);
+  /** the battlefields' drawn sizes: sorting spaces cards by the card size on screen */
+  const boards = useTable((st) => st.boards);
   const [msgOpen, setMsgOpen] = useState(false);
   const [chipOpen, setChipOpen] = useState<'stack' | 'notes' | null>(null);
   const [reveal, setReveal] = useState<RevealShown | null>(null);
@@ -939,7 +941,7 @@ export default function RulesGame() {
   const sortSeat = (v: RView, seat: number): boolean => {
     const sideOf = sides(v.cards);
     const mine = v.cards.filter((c) => c.zone === 'Battlefield' && sideOf(c) === seat && !optimistic.current.has(c.id));
-    const { pos, piles } = layoutBoard(mine, v.players.length, groups.current, placed.current, loose.current);
+    const { pos, piles } = layoutBoard(mine, v.players.length, groups.current, placed.current, loose.current, useTable.getState().boards[seat]);
     const onField = new Set(v.cards.filter((c) => c.zone === 'Battlefield').map((c) => c.id));
     const sorted = new Set(mine.map((c) => c.id));
     groups.current = [...groups.current.filter((g) => !g.ids.some((id) => sorted.has(id))), ...piles]
@@ -961,7 +963,7 @@ export default function RulesGame() {
     if (!gameId || !state?.view) return;
     const v = state.view;
     const queuedIds = new Map(actionQueue.current.map((q, i) => [q.card, i + 1]));
-    const { view } = toGameView(v, state.images ?? {}, state.names ?? [], state.seat, state.id, undefined, placed.current, optimistic.current, memory.current, queuedIds, handOrder.current);
+    const { view } = toGameView(v, state.images ?? {}, state.names ?? [], state.seat, state.id, undefined, placed.current, optimistic.current, memory.current, queuedIds, handOrder.current, boards);
     // Auto-sort: every side of the table is kept sorted (after the new permanents got their first spot above)
     if (autoSort) {
       let moved = false;
@@ -1388,7 +1390,7 @@ export default function RulesGame() {
       },
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gameId, state, layoutTick, ending, endPhase, endingLocal, detailedView, slot, queueTick, statusText, autoSort]);
+  }, [gameId, state, layoutTick, ending, endPhase, endingLocal, detailedView, slot, queueTick, statusText, autoSort, boards]);
 
   // A queued play is tried as soon as this player has priority again (one per question, in order)
   useEffect(() => {
