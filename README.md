@@ -155,9 +155,9 @@ Aetherhub.exe reset-password <username>                        # Windows standal
 <br>
 
 Oracle Cloud's Always Free tier includes up to two `VM.Standard.E2.1.Micro` instances (x86, 1/8 OCPU, 1 GB RAM). That is
-small, but enough for a group of friends trying Aetherhub out. With 3 GB of swap, two 4-player Commander games of AI
-opponents running at once peaked at about 500 MB of RAM plus about 770 MB of swap, with no crashes. The CPU is the
-real limit: plan on a few games at a time, not dozens.
+small, but enough for trying Aetherhub out: it runs one 4-player Commander game with AI opponents comfortably. The CPU
+is the limit, not memory. With 3 GB of swap, two such games at once fit in memory (about 500 MB of RAM plus 770 MB of
+swap), but the AI turns get noticeably slow.
 
 Check Oracle's current [Always Free terms](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm) before you
 start. They change from time to time, and Oracle may stop Always Free instances it considers idle (you can start them
