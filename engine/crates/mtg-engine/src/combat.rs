@@ -522,7 +522,15 @@ impl Game {
                     }
                 }
             }
-            // "No more than N creatures can attack (you) each combat": later attackers are dropped
+            // "No more than N creatures can attack (you) each combat": later attackers are dropped. Creatures that must attack
+            // go first, so the limit keeps them (CR 508.1d: obey as many requirements as the restrictions allow)
+            if !self.attack_limits().is_empty() {
+                let forced = |c: CardId| {
+                    let cc = &self.cards[c.0 as usize].cur;
+                    cc.must_attack || cc.kw.has(Keyword::MustAttack) || self.must_attack_all(c) || cc.must_attack_pw.is_some() || self.must_attack_pl(c).is_some() || !self.goaded_by(c).is_empty()
+                };
+                valid.sort_by_key(|(c, _)| !forced(*c));
+            }
             for (src, ctrl, who, n) in self.attack_limits() {
                 let mut kept = 0u8;
                 valid.retain(|(_, def)| {

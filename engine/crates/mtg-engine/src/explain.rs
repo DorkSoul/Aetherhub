@@ -1,7 +1,7 @@
 //! Plain-language reasons why something can't be done right now: shown to a player whose click or drag the rules refused.
 //! These mirror the checks of `legal_actions`, `can_attack` and `can_block_attacker`; the last line of each answer is a safe fallback.
 
-use crate::decision::{AttackerOpt, BlockerOpt};
+use crate::decision::{AttackerOpt, BlockerOpt, Choice, DecisionKind};
 use crate::dsl::*;
 use crate::ids::*;
 use crate::state::*;
@@ -359,6 +359,84 @@ impl Game {
 }
 
 impl Game {
+    /// Why a declaration of attackers or blockers breaks a limit on how many creatures can attack or block (None when it
+    /// doesn't). Declaring more creatures than a limit allows is illegal (CR 508.1c, 509.1b), so a player's declaration is
+    /// refused with this reason and the player declares again.
+    pub fn declaration_problem(&self, choice: &Choice) -> Option<String> {
+        let d = self.decision()?;
+        let s = |n: u8| if n == 1 { "" } else { "s" };
+        match (&d.kind, choice) {
+            (DecisionKind::Attackers { .. }, Choice::Attackers { attacks }) => {
+                let mut seen: Vec<CardId> = vec![];
+                let attacks: Vec<(CardId, Obj)> = attacks.iter().copied().filter(|(c, _)| (c.0 as usize) < self.cards.len() && !seen.contains(c) && { seen.push(*c); true }).collect();
+                for (src, ctrl, who, n) in self.attack_limits() {
+                    let cnt = attacks
+                        .iter()
+                        .filter(|(_, def)| {
+                            let dp = match def {
+                                Obj::Player { id } => Some(*id),
+                                Obj::Card { id } if who == PlayerFilter::Any => Some(self.defender_side(*id)),
+                                _ => None,
+                            };
+                            dp.map_or(false, |dp| self.player_filter_src(src, who, dp, ctrl))
+                        })
+                        .count();
+                    if cnt > n as usize {
+                        let whom = if who == PlayerFilter::Any { String::new() } else { format!(" {}", self.pname(ctrl)) };
+                        return Some(format!("{}: no more than {n} creature{} can attack{whom} each combat. Declare at most {n}.", self.cname(src), s(n)));
+                    }
+                }
+                let mut pws: Vec<CardId> = attacks.iter().filter_map(|(_, def)| if let Obj::Card { id } = def { Some(*id) } else { None }).collect();
+                pws.sort_by_key(|c| c.0);
+                pws.dedup();
+                for pw in pws {
+                    let max = self.cards[pw.0 as usize].cur.max_attackers;
+                    if max > 0 && attacks.iter().filter(|(_, def)| *def == Obj::Card { id: pw }).count() > max as usize {
+                        return Some(format!("No more than {max} creature{} can attack {} each combat. Declare at most {max}.", s(max), self.cname(pw)));
+                    }
+                }
+                None
+            }
+            (DecisionKind::Blockers { .. }, Choice::Blockers { blocks }) => {
+                let blocks: Vec<(CardId, CardId)> = blocks.iter().copied().filter(|(b, a)| (b.0 as usize) < self.cards.len() && (a.0 as usize) < self.cards.len()).collect();
+                let mut blockers: Vec<CardId> = blocks.iter().map(|(b, _)| *b).collect();
+                blockers.sort_by_key(|c| c.0);
+                blockers.dedup();
+                let mut attackers: Vec<CardId> = blocks.iter().map(|(_, a)| *a).collect();
+                attackers.sort_by_key(|c| c.0);
+                attackers.dedup();
+                for a in attackers {
+                    let max = self.cards[a.0 as usize].cur.max_blockers;
+                    let mut on_a: Vec<CardId> = blocks.iter().filter(|(_, x)| *x == a).map(|(b, _)| *b).collect();
+                    on_a.sort_by_key(|c| c.0);
+                    on_a.dedup();
+                    if max > 0 && on_a.len() > max as usize {
+                        return Some(format!("{} can't be blocked by more than {max} creature{}. Declare at most {max} blocker{} for it.", self.cname(a), s(max), s(max)));
+                    }
+                }
+                if let Some(lim) = self.block_total_limit() {
+                    let mut have: Vec<CardId> = self.combat.as_ref().map_or(vec![], |c| c.attackers.iter().flat_map(|x| x.blockers.iter().copied()).collect());
+                    have.sort_by_key(|c| c.0);
+                    have.dedup();
+                    let new = blockers.iter().filter(|b| !have.contains(b)).count();
+                    if have.len() + new > lim as usize {
+                        let left = (lim as usize).saturating_sub(have.len());
+                        let rest = if have.is_empty() { format!("Declare at most {lim}.") } else if left == 0 { "Creatures have already blocked this combat, so no more can block.".to_string() } else { format!("{} already blocked this combat, so declare at most {left}.", have.len()) };
+                        return Some(format!("No more than {lim} creature{} can block each combat. {rest}", s(lim)));
+                    }
+                }
+                let bp = blockers.first().map(|b| self.cards[b.0 as usize].cur.controller);
+                if let Some(lim) = bp.and_then(|bp| self.block_limits.iter().filter(|(q, _)| *q == bp).map(|(_, n)| *n).min()) {
+                    if blockers.len() > lim as usize {
+                        return Some(format!("You can't block with more than {lim} creature{} this combat. Declare at most {lim}.", s(lim)));
+                    }
+                }
+                None
+            }
+            _ => None,
+        }
+    }
+
     fn notice(&mut self, player: PlayerId, text: String) {
         self.emit(Event::Notice { player, text });
     }

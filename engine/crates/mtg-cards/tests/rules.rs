@@ -1573,6 +1573,51 @@ fn out_of_range_combat_answers_are_refused() {
     assert_eq!(g.count_in("Grizzly Bears", Zone::Graveyard), 2);
 }
 
+// Declaring more attackers or blockers than a limit allows is illegal: a player's declaration is refused with the reason
+// (and the player declares again) instead of the engine choosing which of them count.
+
+#[test]
+fn declarations_over_an_attack_or_block_limit_are_refused() {
+    let mut g = game();
+    g.add_card("Silent Arbiter", 0, Zone::Battlefield);
+    let a1 = g.add_card("Grizzly Bears", 0, Zone::Battlefield);
+    let a2 = g.add_card("Savannah Lions", 0, Zone::Battlefield);
+    let b1 = g.add_card("Grizzly Bears", 1, Zone::Battlefield);
+    let b2 = g.add_card("Savannah Lions", 1, Zone::Battlefield);
+    g.start_at(0, Step::Main1);
+    g.to_attackers();
+    let two = Choice::Attackers { attacks: vec![(a1, Obj::player(1)), (a2, Obj::player(1))] };
+    let why = g.declaration_problem(&two).expect("two attackers break Silent Arbiter's limit");
+    assert!(why.contains("Silent Arbiter") && why.contains("no more than 1 creature can attack"), "{why}");
+    let one = Choice::Attackers { attacks: vec![(a1, Obj::player(1))] };
+    assert_eq!(g.declaration_problem(&one), None);
+    g.apply(one).unwrap();
+    g.to_blockers();
+    let two = Choice::Blockers { blocks: vec![(b1, a1), (b2, a1)] };
+    let why = g.declaration_problem(&two).expect("two blockers break Silent Arbiter's limit");
+    assert!(why.contains("No more than 1 creature can block"), "{why}");
+    let one = Choice::Blockers { blocks: vec![(b1, a1)] };
+    assert_eq!(g.declaration_problem(&one), None);
+    g.apply(one).unwrap();
+    g.finish_combat();
+    assert_eq!(g.count_in("Grizzly Bears", Zone::Graveyard), 2);
+}
+
+#[test]
+fn a_blocker_limit_on_one_attacker_refuses_extra_blockers() {
+    let mut g = game();
+    let boar = g.add_card("Bristling Boar", 0, Zone::Battlefield);
+    let b1 = g.add_card("Grizzly Bears", 1, Zone::Battlefield);
+    let b2 = g.add_card("Savannah Lions", 1, Zone::Battlefield);
+    g.start_at(0, Step::Main1);
+    g.to_attackers();
+    g.apply(Choice::Attackers { attacks: vec![(boar, Obj::player(1))] }).unwrap();
+    g.to_blockers();
+    let why = g.declaration_problem(&Choice::Blockers { blocks: vec![(b1, boar), (b2, boar)] }).expect("Bristling Boar can't be blocked by more than one creature");
+    assert!(why.contains("Bristling Boar can't be blocked by more than 1 creature"), "{why}");
+    assert_eq!(g.declaration_problem(&Choice::Blockers { blocks: vec![(b1, boar)] }), None);
+}
+
 #[test]
 fn damage_assignment_must_go_to_the_blockers_and_add_up() {
     let mut g = game();

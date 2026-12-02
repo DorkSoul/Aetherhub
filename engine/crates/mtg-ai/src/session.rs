@@ -372,6 +372,9 @@ impl Session {
             Some(_) => return Err("it isn't your decision".into()),
             None => return Err("no decision is pending".into()),
         }
+        if let Some(why) = self.game.declaration_problem(&choice) {
+            return Err(format!("illegal choice: {why}"));
+        }
         self.game.apply(choice).map_err(|e| e.to_string())
     }
 
