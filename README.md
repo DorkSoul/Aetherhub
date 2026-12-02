@@ -149,6 +149,95 @@ docker exec aetherhub npm run reset-password -- <username>   # Docker
 Aetherhub.exe reset-password <username>                        # Windows standalone (from a terminal)
 ```
 
+<details>
+<summary><b>Example: hosting on a free Oracle Cloud micro VM</b></summary>
+
+<br>
+
+Oracle Cloud's Always Free tier includes up to two `VM.Standard.E2.1.Micro` instances (x86, 1/8 OCPU, 1 GB RAM). That is
+small, but enough for a group of friends trying Aetherhub out. With 3 GB of swap, two 4-player Commander games of AI
+opponents running at once peaked at about 500 MB of RAM plus about 770 MB of swap, with no crashes. The CPU is the
+real limit: plan on a few games at a time, not dozens.
+
+Check Oracle's current [Always Free terms](https://docs.oracle.com/iaas/Content/FreeTier/resourceref.htm) before you
+start. They change from time to time, and Oracle may stop Always Free instances it considers idle (you can start them
+again from the console).
+
+**1. Create the VM.** In the Oracle Cloud console: **Compute → Instances → Create instance**.
+
+- Image: **Canonical Ubuntu 24.04 Minimal**. Shape: **VM.Standard.E2.1.Micro** (marked *Always Free-eligible*).
+- Networking: a public subnet with **Assign a public IPv4 address** on.
+- SSH keys: upload your public key. Boot volume: 50 GB is plenty (the free tier includes 200 GB in total).
+
+**2. Open ports 80 and 443.** Two firewalls are involved:
+
+- In Oracle: open the subnet's security list (**Networking → Virtual cloud networks → your VCN → Security**) and add
+  ingress rules for TCP 80 and TCP 443 from `0.0.0.0/0`. Port 22 is usually open already.
+- On the VM, Oracle's Ubuntu images reject everything except SSH:
+
+  ```bash
+  sudo iptables -I INPUT 5 -p tcp -m state --state NEW --dport 80 -j ACCEPT
+  sudo iptables -I INPUT 5 -p tcp -m state --state NEW --dport 443 -j ACCEPT
+  sudo sh -c 'iptables-save > /etc/iptables/rules.v4'
+  ```
+
+**3. Keep the address fixed (optional).** The public IP can change if the VM is stopped. A reserved IP doesn't (the free
+tier allows one): on the instance's VNIC, edit the primary IPv4 address, set it to *No public IP*, then edit again and
+choose a **Reserved public IP**. Do this before setting up HTTPS, because the address changes once.
+
+**4. Add swap and Docker.** SSH in as `ubuntu`, then:
+
+```bash
+sudo fallocate -l 3G /swapfile && sudo chmod 600 /swapfile && sudo mkswap /swapfile && sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+sudo apt-get update && sudo apt-get install -y docker.io docker-compose-v2
+```
+
+**5. Start Aetherhub, reachable from the VM only.** In `~/aetherhub/docker-compose.yml`:
+
+```yaml
+services:
+  aetherhub:
+    image: ghcr.io/dorksoul/aetherhub:latest
+    container_name: aetherhub
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8080:8080"   # only the reverse proxy on this VM can reach it
+    volumes:
+      - aetherhub-data:/data
+    mem_limit: 800m             # if memory runs out, the container restarts, not the whole VM
+    memswap_limit: 3g
+
+volumes:
+  aetherhub-data:
+```
+
+Then `cd ~/aetherhub && sudo docker compose up -d`. The first start downloads the card data (about 2 minutes on this VM).
+
+**6. Create the admin account before going public.** The first person to open a fresh server becomes its admin, so do
+this through an SSH tunnel while the port is still private. From your own computer:
+
+```bash
+ssh -N -L 8080:127.0.0.1:8080 ubuntu@<vm-ip>
+```
+
+Open `http://localhost:8080`, create the admin account, then close the tunnel.
+
+**7. Add HTTPS with Caddy.** Caddy gets and renews a Let's Encrypt certificate by itself. You need a hostname that
+points at the VM: an A record on a domain you own, or a free [sslip.io](https://sslip.io) name built from the IP
+(`203.0.113.7` becomes `203-0-113-7.sslip.io`).
+
+```bash
+sudo apt-get install -y caddy
+printf '<your-hostname> {\n\tencode zstd gzip\n\treverse_proxy 127.0.0.1:8080\n}\n' | sudo tee /etc/caddy/Caddyfile
+sudo systemctl reload caddy
+```
+
+Open `https://<your-hostname>`, add accounts for your testers under **Settings → Users** and send them the link. To
+update later: `cd ~/aetherhub && sudo docker compose pull && sudo docker compose up -d`.
+
+</details>
+
 ## Development
 
 ### Layout
