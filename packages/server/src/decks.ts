@@ -1,12 +1,12 @@
 import type { CardDef, Deck, DeckCard, DeckSummary, DeckTag, RecentTag, Section, TagScope } from '@aetherhub/shared';
-import { checkLegality, COLORS, manaSymbols, manaValue, MAX_CARD_TAGS, MAX_DECK_TAGS, normalizeTag, RECENT_TAGS, SECTIONS } from '@aetherhub/shared';
+import { checkLegality, COLORS, deckBodySections, manaSymbols, manaValue, MAX_CARD_TAGS, MAX_DECK_TAGS, normalizeTag, RECENT_TAGS, ROUTED_SECTIONS, routeSection, SECTIONS, specialCounts } from '@aetherhub/shared';
 import type { AppDb } from './db/app';
 import type { CardDb } from './db/cards';
 import { all, get, run, tx } from './db/sqlite';
 import { PreconService } from './precons';
 
 /** Bump when checkLegality changes what it warns about, so the cached warning counts are recomputed at startup. */
-const LEGALITY_VERSION = '2026-11-21b commander deck rules';
+const LEGALITY_VERSION = '2026-12-03 planar and scheme decks';
 
 export interface CustomRow {
   id: number;
@@ -127,7 +127,7 @@ export class DeckService {
   }
 
   private coverImg(r: DeckRow, cards: DeckCard[], defs: Record<string, CardDef>): string | null {
-    const key = r.cover_key || cards.find((c) => c.section === 'commander')?.def || cards.find((c) => c.section === 'main')?.def;
+    const key = r.cover_key || cards.find((c) => c.section === 'commander')?.def || cards.find((c) => c.section === 'main')?.def || cards.find((c) => c.section === 'planar' || c.section === 'schemes')?.def;
     return key && defs[key]?.img[0] ? defs[key].img[0] : null;
   }
 
@@ -187,11 +187,14 @@ export class DeckService {
   }
 
   listDecks(viewerId: number): DeckSummary[] {
-    const rows = all<DeckRow & { cover_img: string | null }>(
+    const rows = all<DeckRow & { cover_img: string | null; planar_count: number | null; schemes_count: number | null }>(
       this.app.db,
       `SELECT d.*, u.username AS owner_name, (SELECT 1 FROM deck_pins p WHERE p.deck_id = d.id AND p.user_id = ?) AS pinned,
         COALESCE(d.cover_key, (SELECT card_key FROM deck_cards c WHERE c.deck_id = d.id AND c.section = 'commander' ORDER BY id LIMIT 1),
-                 (SELECT card_key FROM deck_cards c WHERE c.deck_id = d.id AND c.section = 'main' ORDER BY id LIMIT 1)) AS cover_img
+                 (SELECT card_key FROM deck_cards c WHERE c.deck_id = d.id AND c.section = 'main' ORDER BY id LIMIT 1),
+                 (SELECT card_key FROM deck_cards c WHERE c.deck_id = d.id AND c.section IN ('planar', 'schemes') ORDER BY id LIMIT 1)) AS cover_img,
+        (SELECT SUM(qty) FROM deck_cards c WHERE c.deck_id = d.id AND c.section = 'planar') AS planar_count,
+        (SELECT SUM(qty) FROM deck_cards c WHERE c.deck_id = d.id AND c.section = 'schemes') AS schemes_count
        FROM decks d JOIN users u ON u.id = d.owner_id ORDER BY d.updated_at DESC`,
       viewerId,
     );
@@ -209,6 +212,7 @@ export class DeckService {
       coverImg: r.cover_img ? (defs[r.cover_img]?.img[0] ?? null) : null,
       pinned: !!r.pinned,
       updatedAt: r.updated_at,
+      ...specialCounts(r.planar_count, r.schemes_count),
     }));
   }
 
@@ -233,7 +237,8 @@ export class DeckService {
     const src = cmd.length ? cmd : cards.filter((c) => c.section === 'main');
     const cols = new Set<string>();
     src.forEach((c) => defs[c.def]?.colorIdentity.forEach((x) => cols.add(x)));
-    const count = cards.filter((c) => c.section === 'main' || c.section === 'commander').reduce((s, c) => s + c.qty, 0);
+    const body = deckBodySections(d.format);
+    const count = cards.filter((c) => body.includes(c.section)).reduce((s, c) => s + c.qty, 0);
     run(
       this.app.db,
       'UPDATE decks SET colors = ?, card_count = ?, warnings = ?, updated_at = ? WHERE id = ?',
@@ -277,6 +282,7 @@ export class DeckService {
 
   addCard(deckId: number, key: string, section: Section, qty = 1, opts: { foil?: boolean; tags?: string[] } = {}): number {
     if (!SECTIONS.includes(section)) throw new Error('Bad section');
+    if (ROUTED_SECTIONS.includes(section)) section = routeSection(this.resolveDefs([key])[key], section);
     const ex = get<{ id: number }>(this.app.db, 'SELECT id FROM deck_cards WHERE deck_id = ? AND card_key = ? AND section = ? AND foil = ?', deckId, key, section, opts.foil ? 1 : 0);
     let id: number;
     if (ex) {

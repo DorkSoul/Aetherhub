@@ -13,6 +13,9 @@ import { EventPanel, SetPicker } from './draft/EventPanel';
 
 const LEVELS: AiLevel[] = ['Easy', 'Normal', 'Hard'];
 
+/** The deck being chosen for a seat: its main deck, or a planar or scheme deck next to it. */
+type Picking = { seat: number; kind: 'main' | 'planar' | 'schemes' };
+
 export default function Lobby() {
   const me = useApp((s) => s.me)!;
   const stored = useApp((s) => s.lobby);
@@ -22,7 +25,7 @@ export default function Lobby() {
   const [pwPrompt, setPwPrompt] = useState(false);
   const [pw, setPw] = useState('');
   const [error, setError] = useState('');
-  const [picking, setPicking] = useState<number | null>(null);
+  const [picking, setPicking] = useState<Picking | null>(null);
   const tried = useRef<string | null>(null);
   const lobby = stored && stored.id === id ? stored : null;
 
@@ -100,7 +103,7 @@ export default function Lobby() {
   return <LobbyRoom lobby={lobby} picking={picking} setPicking={setPicking} onError={toast} />;
 }
 
-function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; picking: number | null; setPicking: (n: number | null) => void; onError: (m: string) => void }) {
+function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; picking: Picking | null; setPicking: (p: Picking | null) => void; onError: (m: string) => void }) {
   const me = useApp((s) => s.me)!;
   const nav = useNavigate();
   const [draft, setDraft] = useState('');
@@ -323,7 +326,7 @@ function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; 
             {needsDecks && (
               <div style={{ borderTop: '1px solid var(--line)', paddingTop: 12 }}>
                 <div style={{ fontSize: 12, textTransform: 'uppercase', letterSpacing: 0.7, color: 'var(--mu3)', marginBottom: 4 }}>Special game objects</div>
-                {toggle('Planechase', s.planechase ? `Shared planar deck: ${s.planarPool === 'all' ? 'pooled from all players' : 'the host’s'} · planar die in the top bar` : 'Shared planar deck and planar die (from the decks’ Planar sections)', s.planechase, 'planechase')}
+                {toggle('Planechase', s.planechase ? `Shared planar deck: ${s.planarPool === 'all' ? 'pooled from all players' : 'the host’s'} · planar die in the top bar` : 'Shared planar deck and planar die (from the decks’ Planar sections, or a planar deck chosen next to a deck without one)', s.planechase, 'planechase')}
                 {s.planechase && (
                   <div className="row" style={{ paddingLeft: 12, marginBottom: 6 }}>
                     <span style={{ fontSize: 12, color: 'var(--mu)' }}>Planar deck</span>
@@ -337,7 +340,7 @@ function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; 
                     </div>
                   </div>
                 )}
-                {toggle('Archenemy', 'Players whose deck has a Schemes section are archenemies with a scheme deck; everyone else is their team of opponents', s.archenemy, 'archenemy')}
+                {toggle('Archenemy', 'Players whose deck has a Schemes section, or who choose a scheme deck next to their deck, are archenemies; everyone else is their team of opponents', s.archenemy, 'archenemy')}
                 <div style={{ fontSize: 11.5, color: 'var(--mu2)', marginTop: 6 }}>Dungeons and the Initiative switch on by themselves when a card that uses them is played.</div>
               </div>
             )}
@@ -369,7 +372,7 @@ function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; 
                     needsDecks={needsDecks}
                     check={type === 'rules' && slot.kind !== 'open' && slot.deckId != null ? rulesCheck.data?.[slot.deckId] : undefined}
                     commander={formatInfo(s.format).commandZone}
-                    onPickDeck={() => setPicking(i)}
+                    onPickDeck={(kind) => setPicking({ seat: i, kind })}
                     onAddAi={(lvl) => addAi(i, lvl)}
                     run={run}
                   />
@@ -425,13 +428,14 @@ function LobbyRoom({ lobby, picking, setPicking, onError }: { lobby: LobbyView; 
           </div>
         </aside>
       </div>
-      {picking != null && lobby.slots[picking] && lobby.slots[picking].kind !== 'open' && (
+      {picking != null && lobby.slots[picking.seat] && lobby.slots[picking.seat].kind !== 'open' && (
         <DeckPicker
-          title={`Select a deck for ${(lobby.slots[picking] as { name: string }).name} (seat ${picking + 1})`}
-          format={s.format}
+          title={`Select a ${picking.kind === 'planar' ? 'planar deck' : picking.kind === 'schemes' ? 'scheme deck' : 'deck'} for ${(lobby.slots[picking.seat] as { name: string }).name} (seat ${picking.seat + 1})`}
+          format={picking.kind === 'main' ? s.format : picking.kind}
+          section={picking.kind === 'main' ? undefined : picking.kind}
           onClose={() => setPicking(null)}
           onSelect={(deckId) => {
-            void run(api.put(`${L}/seats/${picking}/deck`, { deckId }));
+            void run(api.put(`${L}/seats/${picking.seat}/deck`, { deckId, kind: picking.kind }));
             setPicking(null);
           }}
         />
@@ -488,7 +492,7 @@ function SeatRow(p: {
   needsDecks: boolean;
   check?: { unsupported: string[]; commanders: string[]; playable: number; total: number };
   commander: boolean;
-  onPickDeck: () => void;
+  onPickDeck: (kind: Picking['kind']) => void;
   onAddAi: (lvl: AiLevel) => void;
   run: (x: Promise<unknown>) => unknown;
 }) {
@@ -550,6 +554,13 @@ function SeatRow(p: {
   const canEdit = mine || isHost;
   const member = slot.kind === 'human' ? lobby.members.find((m) => m.userId === slot.userId) : undefined;
   const you = slot.kind === 'human' && slot.userId === me.id;
+  const st = lobby.settings;
+  // a main deck without planes or schemes can bring a separate planar or scheme deck (planes count only for the host
+  // when the planar deck is the host's)
+  const extras: { kind: 'planar' | 'schemes'; deck: { name: string; owner: string } | null }[] = slot.deckId == null ? [] : [
+    ...(st.planechase && !slot.deckSections.includes('planar') && (st.planarPool !== 'host' || (slot.kind === 'human' && slot.userId === lobby.hostId)) ? [{ kind: 'planar' as const, deck: slot.planarDeck }] : []),
+    ...(st.archenemy && !slot.deckSections.includes('schemes') ? [{ kind: 'schemes' as const, deck: slot.schemeDeck }] : []),
+  ];
   return (
     <div className="row" style={{ gap: 14, padding: '12px 14px', borderRadius: 11, background: you ? 'var(--acc-bg)' : 'var(--surface)', border: `1px solid ${you ? 'var(--acc-bd)' : 'var(--line2)'}`, flexWrap: 'wrap' }}>
       {num}
@@ -582,6 +593,17 @@ function SeatRow(p: {
         ) : (
           <div style={{ fontSize: 12.5, color: 'var(--mu)', marginTop: 2 }}>{slot.kind === 'ai' ? 'AI drafter' : 'Drafter'}</div>
         )}
+        {p.needsDecks &&
+          extras.map(({ kind, deck }) => (
+            <div key={kind} className="row" style={{ fontSize: 12, color: deck ? 'var(--mu)' : 'var(--mu2)', marginTop: 2, gap: 6 }}>
+              {deck ? `${kind === 'planar' ? 'Planes' : 'Schemes'} from ${deck.name}${deck.owner !== slot.name ? ` · ${deck.owner}’s` : ''}` : kind === 'planar' ? 'No planes in this deck' : 'No schemes in this deck (not an archenemy)'}
+              {deck && canEdit && (
+                <button className="lnk" style={{ fontSize: 12 }} aria-label={`Remove the ${kind === 'planar' ? 'planar' : 'scheme'} deck`} onClick={() => run(api.put(`${L}/seats/${i}/deck`, { deckId: null, kind }))}>
+                  Remove
+                </button>
+              )}
+            </div>
+          ))}
         {p.check && (p.check.unsupported.length > 0 || (p.commander && !p.check.commanders.length)) && (
           <div style={{ fontSize: 11.5, color: 'var(--warn, #d9a441)', marginTop: 2 }}>
             {p.commander && !p.check.commanders.length ? 'No commander the rules engine supports. ' : ''}
@@ -593,10 +615,17 @@ function SeatRow(p: {
       {slot.kind === 'ai' && canEdit && <Select aria-label="AI difficulty" value={slot.difficulty} onChange={(v) => run(api.put(`${L}/seats/${i}/difficulty`, { difficulty: v }))} style={{ height: 30, fontSize: 12 }} options={LEVELS.map((l) => ({ value: l, label: l }))} />}
       {slot.kind === 'ai' && !canEdit && <span style={{ fontSize: 12, color: 'var(--mu)' }}>{slot.difficulty}</span>}
       {p.needsDecks && canEdit && (
-        <button className={'tb sm' + (slot.deckId == null && slot.kind === 'human' ? ' pri' : '')} onClick={p.onPickDeck}>
+        <button className={'tb sm' + (slot.deckId == null && slot.kind === 'human' ? ' pri' : '')} onClick={() => p.onPickDeck('main')}>
           {slot.deckId == null ? 'Select deck' : 'Change deck'}
         </button>
       )}
+      {p.needsDecks &&
+        canEdit &&
+        extras.map(({ kind, deck }) => (
+          <button key={kind} className="tb sm" onClick={() => p.onPickDeck(kind)} title={kind === 'planar' ? 'This deck has no Planar section: choose a deck whose planes this seat brings' : 'This deck has no Schemes section: choose a scheme deck to play this seat as an archenemy'}>
+            {deck ? 'Change' : 'Select'} {kind === 'planar' ? 'planar' : 'scheme'} deck
+          </button>
+        ))}
       {canEdit && (
         <button className="tb sm" onClick={() => run(api.del(`${L}/seats/${i}`))} title={you ? 'Leave this seat (you stay in the lobby)' : 'Empty this seat'}>
           {you ? 'Stand up' : 'Remove'}

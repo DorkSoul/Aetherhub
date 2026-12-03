@@ -163,10 +163,30 @@ export interface LobbyMember {
   connected: boolean;
 }
 
+/** A deck chosen for a lobby seat. */
+export interface LobbyDeck {
+  id: number;
+  name: string;
+  owner: string;
+}
+
+/** The decks of a filled lobby seat: the main deck, and a planar or scheme deck for a main deck without one. */
+export interface SeatDecks {
+  deckId: number | null;
+  deckName: string | null;
+  deckOwner: string | null;
+  /** the special sections the main deck has cards in */
+  deckSections: ('planar' | 'schemes')[];
+  /** a separate deck whose Planar section is this seat's planes */
+  planarDeck: LobbyDeck | null;
+  /** a separate deck whose Schemes section is this seat's schemes (makes the seat an archenemy) */
+  schemeDeck: LobbyDeck | null;
+}
+
 export type LobbySlot =
   | { kind: 'open' }
-  | { kind: 'human'; userId: number; name: string; color: string; deckId: number | null; deckName: string | null; deckOwner: string | null }
-  | { kind: 'ai'; name: string; difficulty: AiLevel; deckId: number | null; deckName: string | null; deckOwner: string | null; addedBy: number };
+  | ({ kind: 'human'; userId: number; name: string; color: string } & SeatDecks)
+  | ({ kind: 'ai'; name: string; difficulty: AiLevel; addedBy: number } & SeatDecks);
 
 export interface LobbyChat {
   who: string;

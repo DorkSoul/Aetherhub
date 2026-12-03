@@ -3,7 +3,7 @@ import { Select } from '../../ui/Select';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import type { Deck, ParsedLine, Section } from '@aetherhub/shared';
-import { FORMATS, SECTION_NAMES } from '@aetherhub/shared';
+import { DECK_FORMATS, SECTION_NAMES } from '@aetherhub/shared';
 import { api } from '../../lib/api';
 import { errMsg, useApp } from '../../lib/store';
 import { Chevron, useDebounced } from '../../ui/ui';
@@ -101,7 +101,7 @@ export default function Import() {
         <section className="col" style={{ flex: '1 1 460px', maxWidth: 560, gap: 12, minHeight: 360 }}>
           <div className="row">
             <input className="inp grow" aria-label="Deck name" value={name} onChange={(e) => setName(e.target.value)} />
-            <Select aria-label="Format" value={format} onChange={setFormat} options={FORMATS.map((f) => ({ value: f.id as string, label: f.name }))} />
+            <Select aria-label="Format" value={format} onChange={setFormat} options={DECK_FORMATS.map((f) => ({ value: f.id as string, label: f.name }))} />
             <button className="tb" onClick={() => file.current?.click()}>
               Open .dek file…
             </button>

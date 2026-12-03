@@ -8,6 +8,8 @@ export interface SeatInput {
   name: string;
   color: string;
   deckId: number | null;
+  planarDeckId?: number | null;
+  schemeDeckId?: number | null;
   deckName: string;
   sleeve: string | null;
   playmat: string | null;
@@ -39,6 +41,8 @@ function newSeat(i: SeatInput, life: number): Seat {
     name: i.name,
     color: i.color,
     deckId: i.deckId,
+    ...(i.planarDeckId != null ? { planarDeckId: i.planarDeckId } : {}),
+    ...(i.schemeDeckId != null ? { schemeDeckId: i.schemeDeckId } : {}),
     deckName: i.deckName,
     sleeve: i.sleeve,
     playmat: i.playmat,
@@ -107,6 +111,8 @@ export function createGame(opts: {
     startedAt: opts.now,
   };
   const planar: { def: string; seat: number }[] = [];
+  /** pooled planar decks hold one card of each name */
+  const planarNames = new Set<string>();
   opts.seats.forEach((inp, si) => {
     const seat = state.seats[si];
     const library: string[] = [];
@@ -132,7 +138,10 @@ export function createGame(opts: {
             if (!seat.tokenDefs.includes(e.def)) seat.tokenDefs.push(e.def);
             break;
           case 'planar':
-            if (settings.planechase && (settings.planarPool === 'all' || si === (opts.hostSeat ?? 0))) planar.push({ def: e.def, seat: si });
+            if (settings.planechase && (settings.planarPool === 'all' || si === (opts.hostSeat ?? 0)) && !planarNames.has(state.defs[e.def].name)) {
+              planarNames.add(state.defs[e.def].name);
+              planar.push({ def: e.def, seat: si });
+            }
             break;
           case 'schemes':
             if (settings.archenemy) {

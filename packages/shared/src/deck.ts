@@ -17,6 +17,28 @@ export const SECTION_NAMES: Record<Section, string> = {
   schemes: 'Schemes',
 };
 
+/** The section a plane, phenomenon or scheme card belongs in; null for every other card. */
+export function specialSection(def: Pick<CardDef, 'typeLine'> | undefined): 'planar' | 'schemes' | null {
+  const t = def?.typeLine ?? '';
+  if (/\b(Plane|Phenomenon)\b/.test(t) && !/\bPlaneswalker\b/.test(t)) return 'planar';
+  if (/\bScheme\b/.test(t)) return 'schemes';
+  return null;
+}
+
+/** Sections a plane or scheme card is moved out of when it is added to a deck (the maybeboard and tokens keep it). */
+export const ROUTED_SECTIONS: Section[] = ['commander', 'companion', 'main', 'side', 'planar', 'schemes'];
+
+/** The section a card added to `section` goes to: planes and phenomena to Planar, schemes to Schemes. */
+export function routeSection(def: Pick<CardDef, 'typeLine'> | undefined, section: Section): Section {
+  return (ROUTED_SECTIONS.includes(section) && specialSection(def)) || section;
+}
+
+/** The section that holds the cards of a deck: Planar or Schemes for a planar or scheme deck, else main and commander. */
+export function deckBodySections(format: string): Section[] {
+  const sp = formatInfo(format).special;
+  return sp ? [sp] : ['main', 'commander'];
+}
+
 /** Sections that are never flagged for legality and never shuffled into the library. */
 export const EXTRA_SECTIONS: Section[] = ['maybe', 'tokens', 'planar', 'schemes'];
 
@@ -45,8 +67,16 @@ export interface DeckSummary {
   coverImg: string | null;
   pinned: boolean;
   updatedAt: number;
+  /** how many planes / schemes the deck's Planar and Schemes sections hold (absent when none) */
+  special?: Partial<Record<'planar' | 'schemes', number>>;
   /** set on a bundled preconstructed deck (read-only, negative id) */
   precon?: PreconInfo;
+}
+
+/** The `special` field of a deck summary: plane and scheme counts, left out when the deck has neither. */
+export function specialCounts(planar: number | null | undefined, schemes: number | null | undefined): Pick<DeckSummary, 'special'> {
+  if (!planar && !schemes) return {};
+  return { special: { ...(planar ? { planar } : {}), ...(schemes ? { schemes } : {}) } };
 }
 
 /** Where a preconstructed deck comes from. */
@@ -182,6 +212,19 @@ export function checkLegality(format: string, cards: DeckCard[], defs: Record<st
   const add = (c: DeckCard, r: string) => {
     (out.cards[c.id] = out.cards[c.id] || []).push(r);
   };
+  // a planar or scheme deck: only that section is used
+  if (f.special) {
+    const body = cards.filter((c) => c.section === f.special);
+    if (!body.length) out.deckWarnings.push(f.special === 'planar' ? 'No planes or phenomena in the Planar section' : 'No schemes in the Schemes section');
+    for (const c of body) if (defs[c.def] && specialSection(defs[c.def]) !== f.special) add(c, f.special === 'planar' ? 'Not a plane or phenomenon' : 'Not a scheme');
+    out.deckWarnings.push(...extraDeckWarnings(cards, defs));
+    for (const c of cards) {
+      const r = out.cards[c.id];
+      if (r && defs[c.def]) out.warnings.push(`${defs[c.def].name}: ${r.join(' · ')}`);
+    }
+    out.warnings.push(...out.deckWarnings);
+    return out;
+  }
   // no legality list (freeform, cube, limited): only the deck size is checked
   if (!f.legalityKey) {
     const main = cards.filter((c) => c.section === 'main' || c.section === 'commander').reduce((n, c) => n + c.qty, 0);

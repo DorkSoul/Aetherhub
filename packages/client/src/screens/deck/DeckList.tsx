@@ -3,7 +3,7 @@ import { Select } from '../../ui/Select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import type { CardDef, Deck, DeckSummary } from '@aetherhub/shared';
-import { FORMATS, formatName, PLAYER_COLORS } from '@aetherhub/shared';
+import { DECK_FORMATS, formatInfo, formatName, PLAYER_COLORS } from '@aetherhub/shared';
 import { api } from '../../lib/api';
 import { errMsg, useApp } from '../../lib/store';
 import { Chevron, ManaSymbol, Avatar, CardImage, Modal, previewProps, timeAgo } from '../../ui/ui';
@@ -31,6 +31,8 @@ export interface DeckLibraryPick {
   title: string;
   /** the lobby's format: decks of other formats are marked */
   format?: string;
+  /** choosing the planes or schemes of a deck: every deck that has some is offered, and only that section is used */
+  section?: 'planar' | 'schemes';
   onSelect: (deck: DeckSummary) => void;
   onOpen: (deckId: number) => void;
   onClose: () => void;
@@ -42,6 +44,13 @@ const PAGE = 60;
 /** A preconstructed deck fits every format it is legal in; any other deck only its own format. */
 function fitsFormat(d: DeckSummary, fmt: string): boolean {
   return d.precon ? d.precon.formats.includes(fmt) : d.format === fmt;
+}
+
+/** A deck's format as shown on its card: the filtered format when the deck fits it, except that a deck which only
+ *  has planes or schemes next to its main deck keeps its own format. */
+function shownFormat(d: DeckSummary, fmt: string): string {
+  if (fmt === 'all' || !fitsFormat(d, fmt)) return d.format;
+  return formatInfo(fmt).special && d.format !== fmt && d.precon?.formats[0] !== fmt ? (d.precon?.formats[0] ?? d.format) : fmt;
 }
 
 export default function DeckList() {
@@ -61,7 +70,7 @@ export function DeckLibrary({ pick }: { pick?: DeckLibraryPick }) {
   const precons = useQuery({ queryKey: ['precons'], queryFn: () => api.get<DeckSummary[]>('api/precons'), enabled: preconsOn && view === 'precon', staleTime: Infinity });
   const [q, setQ] = useState('');
   // When picking a deck for a lobby, every tab starts filtered to the lobby's format.
-  const pickFmt = pick?.format && FORMATS.some((f) => f.id === pick.format) ? pick.format : 'all';
+  const pickFmt = pick?.format && DECK_FORMATS.some((f) => f.id === pick.format) ? pick.format : 'all';
   const [fmt, setFmt] = useState(pickFmt);
   const [owner, setOwner] = useState('all');
   const [colors, setColors] = useState<string[]>([]);
@@ -90,13 +99,13 @@ export function DeckLibrary({ pick }: { pick?: DeckLibraryPick }) {
         if (view === 'shared' && d.ownerId === me.id) return false;
         if (view.startsWith('f:') && (d.ownerId !== me.id || d.folderId !== +view.slice(2))) return false;
         if (ql && !d.name.toLowerCase().includes(ql)) return false;
-        if (fmt !== 'all' && d.format !== fmt) return false;
+        if (fmt !== 'all' && d.format !== fmt && !(pick?.section === fmt && d.special?.[fmt])) return false;
         if (owner !== 'all' && d.ownerName !== owner) return false;
         if (colors.length && !colors.every((c) => d.colors.includes(c))) return false;
         return true;
       })
       .sort((a, b) => Number(b.pinned) - Number(a.pinned) || b.updatedAt - a.updatedAt);
-  }, [all, precons.data, isPrecon, view, q, fmt, owner, colors, me.id]);
+  }, [all, precons.data, isPrecon, view, q, fmt, owner, colors, me.id, pick?.section]);
 
   // Covers load as the cards render, so a long list (hundreds of preconstructed decks) renders in steps while scrolling.
   const [shown, setShown] = useState(PAGE);
@@ -219,7 +228,7 @@ export function DeckLibrary({ pick }: { pick?: DeckLibraryPick }) {
                   ]}
                 />
                 <input className="inp" aria-label="Search decks" placeholder="Search decks by name…" value={q} onChange={(e) => setQ(e.target.value)} style={{ width: 280 }} />
-                <Select aria-label="Format filter" value={fmt} onChange={setFmt} options={[{ value: 'all', label: 'All formats' }, ...FORMATS.map((f) => ({ value: f.id as string, label: f.name }))]} />
+                <Select aria-label="Format filter" value={fmt} onChange={setFmt} options={[{ value: 'all', label: 'All formats' }, ...DECK_FORMATS.map((f) => ({ value: f.id as string, label: f.name }))]} />
                 {!isPrecon && <Select aria-label="Owner filter" value={owner} onChange={setOwner} options={[{ value: 'all', label: 'Any owner' }, ...owners.map((o) => ({ value: o, label: o + (o === me.username ? ' (you)' : '') }))]} />}
                 <div className="row" style={{ gap: 5, marginLeft: 4 }} role="group" aria-label="Color filter">
                   {['W', 'U', 'B', 'R', 'G'].map((c) => {
@@ -255,7 +264,7 @@ export function DeckLibrary({ pick }: { pick?: DeckLibraryPick }) {
                       )}
                       <div style={{ position: 'relative' }}>
                         <DeckArt deck={d} height={128} />
-                        <div style={{ position: 'absolute', left: 12, top: 10, fontSize: 11, color: '#f1ece4', background: 'rgba(16,17,20,.72)', borderRadius: 5, padding: '2px 7px' }}>{formatName(fmt !== 'all' && fitsFormat(d, fmt) ? fmt : d.format)}</div>
+                        <div style={{ position: 'absolute', left: 12, top: 10, fontSize: 11, color: '#f1ece4', background: 'rgba(16,17,20,.72)', borderRadius: 5, padding: '2px 7px' }}>{formatName(shownFormat(d, fmt))}</div>
                         {!pc && (
                           <button
                             aria-label={d.pinned ? 'Unpin (pinned decks are offered first in the lobby)' : 'Pin as favourite'}
@@ -301,13 +310,19 @@ export function DeckLibrary({ pick }: { pick?: DeckLibraryPick }) {
                       </div>
                       {pick ? (
                         <div className="acts row" style={{ position: 'relative', zIndex: 2, gap: 6, padding: '0 14px 12px' }}>
-                          <button className="tb sm pri" onClick={() => pick.onSelect(d)}>
-                            Select deck
-                          </button>
+                          {pick.section ? (
+                            <button className={'tb sm pri' + (d.special?.[pick.section] ? '' : ' dis')} disabled={!d.special?.[pick.section]} onClick={() => pick.onSelect(d)}>
+                              {!d.special?.[pick.section] ? `No ${pick.section === 'planar' ? 'planes' : 'schemes'}` : d.format === pick.section ? 'Select deck' : `Use its ${d.special[pick.section]} ${pick.section === 'planar' ? 'planes' : 'schemes'}`}
+                            </button>
+                          ) : (
+                            <button className="tb sm pri" onClick={() => pick.onSelect(d)}>
+                              Select deck
+                            </button>
+                          )}
                           <button className="mbtn" onClick={() => pick.onOpen(d.id)}>
                             View
                           </button>
-                          {pick.format && !fitsFormat(d, pick.format) && <span style={{ marginLeft: 'auto', fontSize: 11, color: '#e0a84f' }}>{formatName(d.format)}</span>}
+                          {pick.format && !pick.section && !fitsFormat(d, pick.format) && <span style={{ marginLeft: 'auto', fontSize: 11, color: '#e0a84f' }}>{formatName(d.format)}</span>}
                         </div>
                       ) : (
                       <div className="acts row" style={{ position: 'relative', zIndex: 2, gap: 6, padding: '0 14px 12px', opacity: 0.75 }}>

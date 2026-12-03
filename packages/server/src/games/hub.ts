@@ -1,5 +1,6 @@
+import crypto from 'node:crypto';
 import type WebSocket from 'ws';
-import type { AdminGame, AiLevel, ClientMsg, GameSettings, GameState, LobbySlot, LobbyView, ServerMsg, ServerStatus } from '@aetherhub/shared';
+import type { AdminGame, AiLevel, ClientMsg, GameSettings, GameState, LobbySlot, LobbyView, SeatDecks, ServerMsg, ServerStatus } from '@aetherhub/shared';
 import { mergePrefs } from '@aetherhub/shared';
 import type { LogFn } from '../activity';
 import type { AppDb } from '../db/app';
@@ -14,11 +15,23 @@ import { buildGame, GameRoom, seatInputs, type Conn, type HubUser, type RoomHost
 
 export type { HubUser } from './room';
 
+/** The special sections a deck can hold. */
+const SPECIAL_SECTIONS = ['planar', 'schemes'] as const;
+
+/** A lobby seat's separate planar and scheme decks, as deck ids. */
+function extraDecks(s: SeatDecks): { planarDeckId: number | null; schemeDeckId: number | null } {
+  return { planarDeckId: s.planarDeck?.id ?? null, schemeDeckId: s.schemeDeck?.id ?? null };
+}
+
 /** One seat of a rules enforced game started from a lobby. */
 export interface RulesSeatStart {
   userId: number | null;
   name: string;
   deckId: number | null;
+  /** a separate deck whose Planar section is used instead of the main deck's */
+  planarDeckId?: number | null;
+  /** a separate deck whose Schemes section is used instead of the main deck's */
+  schemeDeckId?: number | null;
   difficulty: AiLevel;
   /** the deck as card names and counts instead of a saved deck (an AI drafter's deck) */
   cards?: [string, number][];
@@ -334,11 +347,12 @@ export class GameHub implements RoomHost {
     if (PreconService.isPreconId(deckId)) {
       const p = this.decks.precons.contents(deckId);
       if (!p) throw new LobbyError('Deck not found');
-      return { id: deckId, name: p.name, owner: PRECON_OWNER };
+      return { id: deckId, name: p.name, owner: PRECON_OWNER, format: p.format, sections: SPECIAL_SECTIONS.filter((sec) => p.cards.some((c) => c.section === sec)) };
     }
-    const r = get<DeckRef>(this.app.db, 'SELECT d.id, d.name, u.username AS owner FROM decks d JOIN users u ON u.id = d.owner_id WHERE d.id = ?', deckId);
+    const r = get<Omit<DeckRef, 'sections'>>(this.app.db, 'SELECT d.id, d.name, d.format, u.username AS owner FROM decks d JOIN users u ON u.id = d.owner_id WHERE d.id = ?', deckId);
     if (!r) throw new LobbyError('Deck not found');
-    return r;
+    const has = all<{ section: string }>(this.app.db, "SELECT DISTINCT section FROM deck_cards WHERE deck_id = ? AND section IN ('planar', 'schemes')", deckId).map((x) => x.section);
+    return { ...r, sections: SPECIAL_SECTIONS.filter((sec) => has.includes(sec)) };
   }
 
   // ------------------------------------------------------------------ starting games
@@ -369,7 +383,7 @@ export class GameHub implements RoomHost {
     }
     const block = l.blockers();
     if (block.length) throw new LobbyError(`Waiting for ${block.join(', ')}`);
-    const seats = l.slots.filter((s) => s.kind !== 'open').map((s) => ({ ...s }));
+    const seats = l.slots.filter((s): s is Exclude<LobbySlot, { kind: 'open' }> => s.kind !== 'open').map((s) => ({ ...s }));
     const users = [...new Set(seats.flatMap((s) => (s.kind === 'human' ? [s.userId] : [])))];
     // one player in several seats (a solo game): number the seats so the logs can tell them apart
     for (const u of users) {
@@ -382,14 +396,14 @@ export class GameHub implements RoomHost {
       const rid = this.starters.rules({
         settings: l.settings,
         by: user,
-        seats: seats.map((s) => (s.kind === 'human' ? { userId: s.userId, name: s.name, deckId: s.deckId, difficulty: 'Normal' as AiLevel } : { userId: null, name: (s as { name: string }).name, deckId: s.deckId, difficulty: (s as { difficulty: AiLevel }).difficulty })),
+        seats: seats.map((s) => ({ ...extraDecks(s), ...(s.kind === 'human' ? { userId: s.userId, name: s.name, deckId: s.deckId, difficulty: 'Normal' as AiLevel } : { userId: null, name: s.name, deckId: s.deckId, difficulty: s.difficulty }) })),
       });
       out = { kind: 'rules', id: rid };
     } else {
       const room = this.startSandbox(
         l.settings,
         l.hostId,
-        seats.map((s) => ({ userId: (s as { userId: number }).userId, name: (s as { name: string }).name, deckId: s.deckId })),
+        seats.map((s) => ({ userId: (s as { userId: number }).userId, name: (s as { name: string }).name, deckId: s.deckId, ...extraDecks(s) })),
       );
       out = { kind: 'sandbox', id: room.id };
     }
@@ -448,11 +462,11 @@ export class GameHub implements RoomHost {
   }
 
   /** A sandbox game for these seats (the same user may hold several); returns its room. */
-  startSandbox(settings: GameSettings, hostUserId: number, list: { userId: number; name: string; deckId: number | null; cards?: { def: string; section: import('@aetherhub/shared').Section; qty: number }[] }[], eventLobby?: string): GameRoom {
+  startSandbox(settings: GameSettings, hostUserId: number, list: { userId: number; name: string; deckId: number | null; planarDeckId?: number | null; schemeDeckId?: number | null; cards?: { def: string; section: import('@aetherhub/shared').Section; qty: number }[] }[], eventLobby?: string): GameRoom {
     const now = Date.now();
     const meta: GameMeta = { hostUserId, matchStartedAt: now, matchLog: [], concededTurn: {} };
     const inputs = seatInputs(this, list);
-    const state = buildGame(this, { ...settings, type: 'sandbox' }, inputs.seats, inputs.defs, 0, undefined);
+    const state = buildGame(this, { ...settings, type: 'sandbox' }, inputs.seats, inputs.defs, 0, undefined, crypto.randomUUID(), hostUserId);
     const room = new GameRoom(this, LiveGame.create(this.app, state, meta));
     room.eventLobby = eventLobby ?? null;
     this.rooms.set(room.id, room);

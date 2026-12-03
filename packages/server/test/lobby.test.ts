@@ -46,3 +46,46 @@ describe('lobby game type and rules', () => {
     expect(make({ type: 'draft' }).settings.pickTimer).toBeFalsy();
   });
 });
+
+describe('planar and scheme decks for a seat', () => {
+  const ref = (id: number, format: string, sections: ('planar' | 'schemes')[]) => ({ id, name: `Deck ${id}`, owner: 'host', format, sections });
+
+  it('a main deck without planes or schemes takes a separate planar and scheme deck', () => {
+    const l = make({ type: 'sandbox', planechase: true, archenemy: true });
+    l.sit(host, 0, { userId: host.id });
+    l.setDeck(host, 0, ref(1, 'commander', []));
+    l.setDeck(host, 0, ref(2, 'planar', ['planar']), 'planar');
+    l.setDeck(host, 0, ref(3, 'schemes', ['schemes']), 'schemes');
+    expect(l.slots[0]).toMatchObject({ deckId: 1, deckSections: [], planarDeck: { id: 2 }, schemeDeck: { id: 3 } });
+    l.setDeck(host, 0, null, 'schemes');
+    expect(l.slots[0]).toMatchObject({ schemeDeck: null, planarDeck: { id: 2 } });
+  });
+
+  it('refuses a planar deck as the main deck and a deck without planes as the planar deck', () => {
+    const l = make({ type: 'sandbox', planechase: true });
+    l.sit(host, 0, { userId: host.id });
+    expect(() => l.setDeck(host, 0, ref(2, 'planar', ['planar']))).toThrow(/planar deck/);
+    expect(() => l.setDeck(host, 0, ref(1, 'commander', []), 'planar')).toThrow(/no planes/);
+    // a Planechase precon (a game format with a Planar section) works as a planar deck
+    l.setDeck(host, 0, ref(4, 'commander', ['planar']), 'planar');
+    expect(l.slots[0]).toMatchObject({ planarDeck: { id: 4 } });
+  });
+
+  it('a main deck with its own planes replaces the separate planar deck', () => {
+    const l = make({ type: 'sandbox', planechase: true });
+    l.sit(host, 0, { userId: host.id });
+    l.setDeck(host, 0, ref(1, 'commander', []));
+    l.setDeck(host, 0, ref(2, 'planar', ['planar']), 'planar');
+    l.setDeck(host, 0, ref(5, 'commander', ['planar']));
+    expect(l.slots[0]).toMatchObject({ deckId: 5, deckSections: ['planar'], planarDeck: null });
+  });
+
+  it('keeps the seat decks when the lobby is saved and loaded', () => {
+    const l = make({ type: 'sandbox', planechase: true });
+    l.sit(host, 0, { userId: host.id });
+    l.setDeck(host, 0, ref(1, 'commander', []));
+    l.setDeck(host, 0, ref(2, 'planar', ['planar']), 'planar');
+    const back = Lobby.fromJSON(JSON.parse(JSON.stringify(l.toJSON())));
+    expect(back.slots[0]).toMatchObject({ planarDeck: { id: 2 }, deckSections: [] });
+  });
+});

@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import type { CardDef, Deck, DeckCard, DeckSummary, PreconInfo, Section } from '@aetherhub/shared';
-import { checkLegality, COLORS, FORMATS } from '@aetherhub/shared';
+import { checkLegality, COLORS, deckBodySections, FORMATS, specialCounts } from '@aetherhub/shared';
 import type { AppDb } from './db/app';
 import type { CardDb } from './db/cards';
 
@@ -145,7 +145,7 @@ export class PreconService {
     }
     const defs = this.cards.defsByPrinting(cards.map((c) => c.def.slice(2)));
     const found = cards.filter((c) => defs[c.def]);
-    r = { cards: found, defs, missing, formats: PreconService.legalFormats(e.format, found, defs, missing.length > 0) };
+    r = { cards: found, defs, missing, formats: [...new Set([...PreconService.legalFormats(e.format, found, defs, missing.length > 0), ...(['planar', 'schemes'] as const).filter((sec) => found.some((c) => c.section === sec))])] };
     this.resolved.set(e.id, r);
     return r;
   }
@@ -172,7 +172,10 @@ export class PreconService {
     const src = cmd.length ? cmd : cards.filter((c) => c.section === 'main');
     const cols = new Set<string>();
     src.forEach((c) => defs[c.def]?.colorIdentity.forEach((x) => cols.add(x)));
-    const cover = src[0] && defs[src[0].def]?.img[0];
+    const body = deckBodySections(r.formats[0]);
+    const count = (sec: Section) => cards.filter((c) => c.section === sec).reduce((n, c) => n + c.qty, 0);
+    const first = src[0] ?? cards.find((c) => body.includes(c.section));
+    const cover = first && defs[first.def]?.img[0];
     return {
       id: e.id,
       ownerId: 0,
@@ -181,11 +184,12 @@ export class PreconService {
       format: r.formats[0],
       folderId: null,
       colors: COLORS.filter((c) => cols.has(c)),
-      cardCount: cards.filter((c) => c.section === 'main' || c.section === 'commander').reduce((n, c) => n + c.qty, 0),
+      cardCount: cards.filter((c) => body.includes(c.section)).reduce((n, c) => n + c.qty, 0),
       warnings: 0,
       coverImg: cover || null,
       pinned: false,
       updatedAt: e.date ? Date.parse(e.date) : 0,
+      ...specialCounts(count('planar'), count('schemes')),
       precon: this.info(e, r),
     };
   }

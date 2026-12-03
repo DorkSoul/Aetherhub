@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { CardDef } from './cards';
 import { canBeCommander, manaValue, normName, pipCounts } from './cards';
-import { checkLegality, deckStats, deckTagNames, groupCards, normalizeTag, type DeckCard } from './deck';
+import { checkLegality, deckBodySections, deckStats, deckTagNames, groupCards, normalizeTag, routeSection, specialSection, type DeckCard } from './deck';
 import { applyPatch, diff } from './diff';
 import { detectFormat, exportDeck, levenshtein, parseDeckText } from './importexport';
 import { matchQuery, parseSearch } from './search';
@@ -262,5 +262,45 @@ describe('battlefield positions are measured from the hand', () => {
       expect(f.x).toBeCloseTo(0.3, 3);
       expect(f.y).toBeCloseTo(0.8, 3);
     }
+  });
+});
+
+describe('planar and scheme decks', () => {
+  const plane = def('Naya', { layout: 'planar', typeLine: 'Plane — Alara' });
+  const phen = def('Chaotic Aether', { layout: 'planar', typeLine: 'Phenomenon' });
+  const scheme = def('Behold the Power of Destruction', { typeLine: 'Scheme' });
+  const ongoing = def('Every Hope Shall Vanish', { typeLine: 'Ongoing Scheme' });
+  const walker = def('Jace', { typeLine: 'Legendary Planeswalker — Jace' });
+
+  it('planes and phenomena go to Planar, schemes to Schemes, from the main deck, sideboard and command zone', () => {
+    expect(specialSection(plane)).toBe('planar');
+    expect(specialSection(phen)).toBe('planar');
+    expect(specialSection(scheme)).toBe('schemes');
+    expect(specialSection(ongoing)).toBe('schemes');
+    expect(specialSection(walker)).toBeNull();
+    expect(routeSection(plane, 'main')).toBe('planar');
+    expect(routeSection(scheme, 'side')).toBe('schemes');
+    expect(routeSection(plane, 'maybe')).toBe('maybe');
+    expect(routeSection(scheme, 'planar')).toBe('schemes');
+    expect(routeSection(walker, 'main')).toBe('main');
+  });
+
+  it('a planar deck counts and checks only its Planar section', () => {
+    expect(deckBodySections('planar')).toEqual(['planar']);
+    expect(deckBodySections('commander')).toEqual(['main', 'commander']);
+    const defs: Record<string, CardDef> = { [plane.key]: plane, [phen.key]: phen, [walker.key]: walker };
+    const empty = checkLegality('planar', [], defs);
+    expect(empty.deckWarnings[0]).toMatch(/No planes/);
+    const cards: DeckCard[] = [
+      { id: 1, section: 'planar', def: plane.key, qty: 1, foil: false, tags: [], addedAt: 0 },
+      { id: 2, section: 'planar', def: phen.key, qty: 1, foil: false, tags: [], addedAt: 0 },
+      { id: 3, section: 'planar', def: walker.key, qty: 1, foil: false, tags: [], addedAt: 0 },
+    ];
+    const r = checkLegality('planar', cards, defs);
+    expect(r.cards[3]).toEqual(['Not a plane or phenomenon']);
+    expect(r.cards[1]).toBeUndefined();
+    expect(r.deckWarnings).toContain('Planar deck has 3 cards (at least 10)');
+    // no deck size or commander warnings from a game format
+    expect(r.deckWarnings.some((w) => /commander|of \d+ cards/.test(w))).toBe(false);
   });
 });

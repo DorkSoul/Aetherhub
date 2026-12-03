@@ -11,7 +11,9 @@ export type FormatId =
   | 'oathbreaker'
   | 'freeform'
   | 'cube'
-  | 'limited';
+  | 'limited'
+  | 'planar'
+  | 'schemes';
 
 export interface FormatInfo {
   id: FormatId;
@@ -25,6 +27,8 @@ export interface FormatInfo {
   maxSideboard: number | null;
   /** Key into Scryfall `legalities`; null = no legality checks. */
   legalityKey: string | null;
+  /** A deck that is only a planar or scheme deck, chosen in a lobby next to a seat's main deck. */
+  special?: 'planar' | 'schemes';
 }
 
 export const FORMATS: FormatInfo[] = [
@@ -44,10 +48,21 @@ export const FORMATS: FormatInfo[] = [
   { id: 'limited', name: 'Limited', life: 20, commandZone: false, singleton: false, deckSize: 40, exactSize: false, maxSideboard: null, legalityKey: null },
 ];
 
+/** Game formats (lobbies, settings). */
 export const FORMAT_BY_ID: Record<string, FormatInfo> = Object.fromEntries(FORMATS.map((f) => [f.id, f]));
 
+/** Deck formats that are not game formats: a planar deck or a scheme deck on its own. */
+export const SPECIAL_DECK_FORMATS: FormatInfo[] = [
+  { id: 'planar', name: 'Planar deck', life: 20, commandZone: false, singleton: true, deckSize: null, exactSize: false, maxSideboard: null, legalityKey: null, special: 'planar' },
+  { id: 'schemes', name: 'Scheme deck', life: 20, commandZone: false, singleton: false, deckSize: null, exactSize: false, maxSideboard: null, legalityKey: null, special: 'schemes' },
+];
+
+/** Every format a deck can have: the game formats plus the planar and scheme deck formats. */
+export const DECK_FORMATS: FormatInfo[] = [...FORMATS, ...SPECIAL_DECK_FORMATS];
+export const DECK_FORMAT_BY_ID: Record<string, FormatInfo> = Object.fromEntries(DECK_FORMATS.map((f) => [f.id, f]));
+
 export function formatInfo(id: string | null | undefined): FormatInfo {
-  return FORMAT_BY_ID[id || 'commander'] || FORMAT_BY_ID.freeform;
+  return DECK_FORMAT_BY_ID[id || 'commander'] || FORMAT_BY_ID.freeform;
 }
 
 export function formatName(id: string | null | undefined): string {

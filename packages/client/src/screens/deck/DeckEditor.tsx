@@ -3,7 +3,7 @@ import { Select } from '../../ui/Select';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import type { CardDef, Deck, DeckCard, GroupBy, RecentTag, Section, SortBy } from '@aetherhub/shared';
-import { canBeCommander, checkLegality, deckStats, deckTagNames, tagScope, FORMATS, formatInfo, groupCards, SECTION_NAMES } from '@aetherhub/shared';
+import { canBeCommander, checkLegality, deckStats, deckTagNames, tagScope, DECK_FORMATS, formatInfo, groupCards, routeSection, SECTION_NAMES } from '@aetherhub/shared';
 import { api } from '../../lib/api';
 import { imgUrl } from '../../lib/base';
 import { errMsg, useApp } from '../../lib/store';
@@ -83,6 +83,11 @@ export function DeckView({ deckId, pick }: { deckId: number; pick?: DeckPickMode
     setNotes(null);
     setTagFilter(null);
   }, [deckId]);
+  // a planar or scheme deck opens on its section
+  const special = formatInfo(deck?.format).special;
+  useEffect(() => {
+    if (special) setBoard(special);
+  }, [deckId, special]);
 
   const setDeck = (d: Deck) => {
     qc.setQueryData(['deck', deckId], d);
@@ -95,7 +100,15 @@ export function DeckView({ deckId, pick }: { deckId: number; pick?: DeckPickMode
       toast(errMsg(e));
     }
   };
-  const addCard = (key: string, section: Section) => mutate(api.post<Deck>(`api/decks/${deckId}/cards`, { key, section, qty: 1 }));
+  /** Planes, phenomena and schemes go to their own section (the server routes them too); its tab is opened. */
+  const addCard = async (key: string, section: Section) => {
+    const to = routeSection(found.find((d) => d.key === key), section);
+    await mutate(api.post<Deck>(`api/decks/${deckId}/cards`, { key, section, qty: 1 }));
+    if (to !== section) {
+      setBoard(to as Board);
+      toast(`Added to ${SECTION_NAMES[to]}`);
+    }
+  };
   const patchCard = (cardId: number, p: object) => mutate(api.patch<Deck>(`api/decks/${deckId}/cards/${cardId}`, p));
   const updateDeck = (p: object) => mutate(api.put<Deck>(`api/decks/${deckId}`, p));
 
@@ -128,9 +141,10 @@ export function DeckView({ deckId, pick }: { deckId: number; pick?: DeckPickMode
   const groups = groupCards(boardCards, deck.defs, groupBy, sortBy, tagNames);
   const boardTagCount = (t: string | null) => onBoard.filter((c) => hasTag(c, t)).reduce((s, c) => s + c.qty, 0);
   const boardCount = (b: Board) => deck.cards.filter((c) => BOARD_SECTIONS[b].includes(c.section)).reduce((s, c) => s + c.qty, 0);
-  const extraBoards: Board[] = (['companion', 'planar', 'schemes'] as Board[]).filter((b) => showMore || boardCount(b) > 0 || board === b);
+  const extraBoards: Board[] = (['companion', 'planar', 'schemes'] as Board[]).filter((b) => showMore || b === f.special || boardCount(b) > 0 || board === b);
   const reasonsOf = (c: DeckCard) => legality.cards[c.id] || [];
-  const coverDef = deck.coverKey ? deck.defs[deck.coverKey] : deck.cards.find((c) => c.section === 'commander') ? deck.defs[deck.cards.find((c) => c.section === 'commander')!.def] : undefined;
+  const coverCard = deck.cards.find((c) => c.section === (f.special ?? 'commander'));
+  const coverDef = deck.coverKey ? deck.defs[deck.coverKey] : coverCard ? deck.defs[coverCard.def] : undefined;
   const targetSection: Section = board === 'main' ? 'main' : (board as Section);
 
   const clickCard = (e: React.MouseEvent, c: DeckCard) => {
@@ -289,10 +303,10 @@ export function DeckView({ deckId, pick }: { deckId: number; pick?: DeckPickMode
                 {deck.name}
               </h1>
             )}
-            <Select aria-label="Format" value={deck.format} disabled={!editable} onChange={(v) => updateDeck({ format: v })} style={{ height: 26, fontSize: 12 }} options={FORMATS.map((x) => ({ value: x.id, label: x.name }))} menuWidth={180} />
+            <Select aria-label="Format" value={deck.format} disabled={!editable} onChange={(v) => updateDeck({ format: v })} style={{ height: 26, fontSize: 12 }} options={DECK_FORMATS.map((x) => ({ value: x.id, label: x.name }))} menuWidth={180} />
           </div>
           <div style={{ fontSize: 12, color: 'var(--mu)' }}>
-            {deck.precon ? `${deck.precon.type} · ${deck.precon.set}${deck.precon.released ? ` (${deck.precon.released.slice(0, 4)})` : ''}` : `by ${deck.ownerName}`} · {stats.total} cards · starting life {legality.life ?? f.life} · {f.commandZone ? 'command zone on' : 'no command zone'}
+            {deck.precon ? `${deck.precon.type} · ${deck.precon.set}${deck.precon.released ? ` (${deck.precon.released.slice(0, 4)})` : ''}` : `by ${deck.ownerName}`} · {f.special ? `${boardCount(f.special)} ${f.special === 'planar' ? 'planes and phenomena' : 'schemes'}` : `${stats.total} cards · starting life ${legality.life ?? f.life} · ${f.commandZone ? 'command zone on' : 'no command zone'}`}
             {deck.precon ? '' : ` · edited ${timeAgo(deck.updatedAt)}`}
           </div>
         </div>
@@ -414,7 +428,7 @@ export function DeckView({ deckId, pick }: { deckId: number; pick?: DeckPickMode
           </div>
         )}
         <div className="segs" role="group" aria-label="Board">
-          {(['main', 'side', 'maybe', 'tokens'] as Board[]).map((b) => (
+          {(['main', 'side', 'maybe', 'tokens'] as Board[]).filter((b) => !special || b === 'maybe' || boardCount(b) > 0 || board === b).map((b) => (
             <button key={b} className={'seg' + (board === b ? ' on' : '')} onClick={() => setBoard(b)}>
               {b === 'main' ? 'Main' : b === 'side' ? 'Side' : b === 'maybe' ? 'Maybe' : 'Tokens/Extras'} {boardCount(b)}
             </button>

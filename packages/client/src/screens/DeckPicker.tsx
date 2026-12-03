@@ -7,7 +7,7 @@ import { DeckLibrary } from './deck/DeckList';
  * Full-screen deck picker for a lobby seat: the deck library (all decks, pinned, folders, others' decks, search and
  * filters) with Select deck on each deck; opening a deck shows it read-only with Select deck and Sample hand.
  */
-export function DeckPicker({ title, format, onSelect, onClose }: { title: string; format?: string; onSelect: (deckId: number) => void; onClose: () => void }) {
+export function DeckPicker({ title, format, section, onSelect, onClose }: { title: string; format?: string; section?: 'planar' | 'schemes'; onSelect: (deckId: number) => void; onClose: () => void }) {
   const [open, setOpen] = useState<number | null>(null);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -23,7 +23,7 @@ export function DeckPicker({ title, format, onSelect, onClose }: { title: string
       {open != null ? (
         <DeckView deckId={open} pick={{ onSelect: (d) => onSelect(d.id), onBack: () => setOpen(null) }} />
       ) : (
-        <DeckLibrary pick={{ title, format, onSelect: (d) => onSelect(d.id), onOpen: setOpen, onClose }} />
+        <DeckLibrary pick={{ title, format, section, onSelect: (d) => onSelect(d.id), onOpen: setOpen, onClose }} />
       )}
     </div>,
     document.body,

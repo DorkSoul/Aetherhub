@@ -514,6 +514,19 @@ describe('planechase and archenemy', () => {
     expect(g.table.planes).toHaveLength(2);
   });
 
+  it('pooled planar decks hold one card of each name', () => {
+    const planes = Array.from({ length: 10 }, (_, i) => ({ def: `p:plane${i}`, section: 'planar' as const, qty: 1 }));
+    const g = createGame({
+      id: 'g',
+      settings: { ...DEFAULT_SETTINGS, planechase: true, planarPool: 'all' },
+      seats: [0, 1].map((i) => seatIn(i, [{ def: 'p:bear', section: 'main', qty: 20 }, ...planes])),
+      defs: PDEFS,
+      rng: seqRng(),
+      now: 0,
+    });
+    expect(g.table.planarDeck.length + g.table.planes.length).toBe(10);
+  });
+
   it('the archenemy has 40 life and sets a scheme in motion at the start of their first main phase; one-shot schemes go to the bottom', () => {
     const g = special({ archenemy: true, life: 20 }, [
       { def: 'p:scheme', section: 'schemes', qty: 10 },

@@ -125,6 +125,47 @@ for (const { file, data: d } of await loadDecks(src)) {
   ids.set(id, file);
   decks.push({ id, file, name: d.name, code: d.code, type: d.type, date: d.releaseDate ?? null, format: formatOf(d.type, count('commander'), count('main')), cards });
 }
+// Planechase Anthology's planes and phenomena came as one pile in the box, not with its four decks: they are listed as a
+// planar deck of their own.
+const PLANE_SETS = [{ set: 'OPCA', file: 'PlanechaseAnthologyPlanes_OPCA', name: 'Planechase Anthology Planes', type: 'Planechase Deck' }];
+for (const x of PLANE_SETS) {
+  const set = (await fetchJson(`${BASE}/${x.set}.json`)).data;
+  const cards = set.cards
+    .filter((c) => c.types.includes('Plane') || c.types.includes('Phenomenon'))
+    .sort((a, b) => parseInt(a.number, 10) - parseInt(b.number, 10))
+    .map((c) => ['planar', 1, c.name, x.set, c.number]);
+  if (!cards.length) throw new Error(`${x.set}: no planes found`);
+  const id = idOf(x.file);
+  if (ids.has(id)) throw new Error(`id clash: ${x.file} and ${ids.get(id)}`);
+  ids.set(id, x.file);
+  decks.push({ id, file: x.file, name: x.name, code: x.set, type: x.type, date: set.releaseDate ?? null, format: 'planar', cards });
+}
+// One of every scheme: the schemes of the Archenemy and Commander decks (each from the earliest deck that has it) plus
+// the promo schemes that never came in a deck.
+const PROMO_SCHEMES = [
+  ["Perhaps You've Met My Cohort", 'DCI', '55'],
+  ['Your Inescapable Doom', 'DCI', '56'],
+  ['Drench the Soil in Their Blood', 'DCI', '57'],
+  ['Imprison This Insolent Wretch', 'DCI', '58'],
+];
+{
+  const seen = new Map();
+  let date = null;
+  for (const d of [...decks].sort((a, b) => (a.date ?? '').localeCompare(b.date ?? ''))) {
+    for (const c of d.cards) {
+      if (c[0] !== 'schemes' || seen.has(c[2])) continue;
+      seen.set(c[2], ['schemes', 1, c[2], c[3], c[4]]);
+      if (d.date && (!date || d.date > date)) date = d.date;
+    }
+  }
+  for (const [name, set, number] of PROMO_SCHEMES) if (!seen.has(name)) seen.set(name, ['schemes', 1, name, set, number]);
+  const file = 'AllSchemes';
+  const id = idOf(file);
+  if (ids.has(id)) throw new Error(`id clash: ${file} and ${ids.get(id)}`);
+  ids.set(id, file);
+  const cards = [...seen.values()].sort((a, b) => a[2].localeCompare(b[2]));
+  decks.push({ id, file, name: 'All Schemes', code: 'Archenemy', type: 'Archenemy Deck', date, format: 'schemes', cards });
+}
 decks.sort((a, b) => (b.date ?? '').localeCompare(a.date ?? '') || a.name.localeCompare(b.name));
 const source = `MTGJSON ${meta?.version ?? '(version unknown)'}`;
 fs.writeFileSync(OUT, `{"source":${JSON.stringify(source)},"decks":[\n${decks.map((d) => JSON.stringify(d)).join(',\n')}\n]}\n`);

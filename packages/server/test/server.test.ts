@@ -216,6 +216,22 @@ describe('cards and decks', () => {
     await req('DELETE', `/api/decks/${c.json.id}`, undefined, admin);
   });
 
+  it('planes and schemes go to their own sections; a planar deck counts its planes', async () => {
+    const text = '1 Naya (OPCA) 55\n1 Tazeem (OPCA) 78\n1 Behold the Power of Destruction';
+    const p = await req('POST', '/api/import/parse', { text }, admin);
+    expect(p.json.matched.map((m: { section: string }) => m.section).sort()).toEqual(['planar', 'planar', 'schemes']);
+    const c = await req('POST', '/api/import/commit', { name: 'Planes', format: 'planar', cards: p.json.matched.map((m: { key: string }) => ({ key: m.key, section: 'main', qty: 1 })) }, admin);
+    expect(c.status).toBe(200);
+    expect(c.json.cards.map((x: { section: string }) => x.section).sort()).toEqual(['planar', 'planar', 'schemes']);
+    const naya = p.json.matched.find((m: { name: string }) => m.name === 'Naya').key;
+    const added = await req('POST', `/api/decks/${c.json.id}/cards`, { key: naya, section: 'main', qty: 1 }, admin);
+    expect(added.json.cards.filter((x: { section: string }) => x.section === 'main')).toHaveLength(0);
+    const summary = (await req('GET', '/api/decks', undefined, admin)).json.find((d: { id: number }) => d.id === c.json.id);
+    expect(summary.cardCount).toBe(3);
+    expect(summary.special).toEqual({ planar: 3, schemes: 1 });
+    await req('DELETE', `/api/decks/${c.json.id}`, undefined, admin);
+  });
+
   it('custom cards appear in search as custom', async () => {
     await req('POST', '/api/custom-cards', { name: 'Grovetender Hydra', manaCost: '{3}{G}{G}', typeLine: 'Creature — Hydra', power: '0', toughness: '0', oracleText: 'Enters with five +1/+1 counters.' }, bob);
     const r = await req('GET', '/api/cards/search?q=grovetender', undefined, admin);
@@ -444,5 +460,45 @@ describe('after a game', () => {
     expect((await req('GET', '/api/lobbies', undefined, bob)).json.some((x: { id: string }) => x.id === back.json.lobbyId)).toBe(true);
     await req('POST', `/api/games/${gid}/leave-lobby`, {}, bob);
     expect((await req('GET', '/api/lobbies', undefined, bob)).json.some((x: { id: string }) => x.id === back.json.lobbyId)).toBe(false);
+  });
+});
+
+describe('planar and scheme decks in a game', () => {
+  it('a seat brings a separate planar or scheme deck; the host’s planes count when the host is not in seat 1', async () => {
+    const deckA = (await req('GET', '/api/decks', undefined, admin)).json[0].id;
+    const deck = async (name: string, format: string, text: string, who: string) => {
+      const p = await req('POST', '/api/import/parse', { text }, who);
+      return (await req('POST', '/api/import/commit', { name, format, cards: p.json.matched.map((m: { key: string; section: string }) => ({ key: m.key, section: m.section, qty: 1 })) }, who)).json.id as number;
+    };
+    const planes = await deck('Two planes', 'planar', '1 Naya (OPCA) 55\n1 Tazeem (OPCA) 78', admin);
+    const schemes = await deck('One scheme', 'schemes', '1 Behold the Power of Destruction', bob);
+    const made = await req('POST', '/api/lobbies', { settings: { name: 'Planes', format: 'commander', planechase: true, planarPool: 'host', archenemy: true } }, admin);
+    const L = `/api/lobbies/${made.json.lobby.id}`;
+    await req('POST', `${L}/join`, {}, bob);
+    // the host moves to seat 2
+    await req('POST', `${L}/move`, { seat: 0, d: 1 }, admin);
+    await req('PUT', `${L}/seats/1/deck`, { deckId: deckA }, admin);
+    await req('PUT', `${L}/seats/0/deck`, { deckId: deckA }, bob);
+    expect((await req('PUT', `${L}/seats/1/deck`, { deckId: planes }, admin)).status).toBe(409);
+    expect((await req('PUT', `${L}/seats/1/deck`, { deckId: planes, kind: 'planar' }, admin)).status).toBe(200);
+    expect((await req('PUT', `${L}/seats/0/deck`, { deckId: schemes, kind: 'schemes' }, bob)).status).toBe(200);
+    const lv = (await req('GET', L, undefined, admin)).json;
+    expect(lv.slots[1]).toMatchObject({ name: 'alice', planarDeck: { id: planes }, schemeDeck: null });
+    expect(lv.slots[0]).toMatchObject({ name: 'bob', schemeDeck: { id: schemes } });
+    await req('PUT', `${L}/ready`, { ready: true }, admin);
+    await req('PUT', `${L}/ready`, { ready: true }, bob);
+    const a = await connect(admin);
+    const st = await req('POST', `${L}/start`, {}, admin);
+    expect(st.status).toBe(200);
+    a.ws.send(JSON.stringify({ t: 'watch', game: st.json.id }));
+    const g = (await a.wait((m) => m.t === 'game')) as Extract<ServerMsg, { t: 'game' }>;
+    expect(g.view.table.planes.length + g.view.table.planarDeck.length).toBe(2);
+    const bobSeat = g.view.seats.find((s) => s.name === 'bob')!;
+    expect(bobSeat.archenemy).toBe(true);
+    expect(bobSeat.zones.schemeDeck).toHaveLength(1);
+    expect(g.view.seats.find((s) => s.name === 'alice')!.archenemy).toBe(false);
+    a.ws.send(JSON.stringify({ t: 'host', op: 'close' }));
+    await a.wait((m) => m.t === 'gameClosed');
+    a.ws.close();
   });
 });

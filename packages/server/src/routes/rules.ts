@@ -868,8 +868,9 @@ export function rulesRoutes(r: FastifyInstance, ctx: Ctx) {
         sd = { deck: preset.deck, commander: [], sideboard: [], companion: null };
       } else {
         const di = deckList(x.deckId, x.userId ?? by.id);
-        if (settings.planechase && (settings.planarPool !== 'host' || x.userId === by.id)) planarFrom.push(di.planar);
-        schemesOf[i] = settings.archenemy ? di.schemes : [];
+        const planes = x.planarDeckId != null ? deckList(x.planarDeckId, x.userId ?? by.id).planar : di.planar;
+        if (settings.planechase && (settings.planarPool !== 'host' || x.userId === by.id)) planarFrom.push(planes);
+        schemesOf[i] = settings.archenemy ? (x.schemeDeckId != null ? deckList(x.schemeDeckId, x.userId ?? by.id).schemes : di.schemes) : [];
         const w = warn(`${x.name}'s`, di);
         // an AI's left-out cards are told to whoever started the game
         if (x.userId !== null) note(i, w);

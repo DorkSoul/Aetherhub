@@ -85,6 +85,10 @@ export interface Seat {
   name: string;
   color: string;
   deckId: number | null;
+  /** a separate deck whose Planar section replaced the main deck's (kept for the next game of the match) */
+  planarDeckId?: number | null;
+  /** a separate deck whose Schemes section replaced the main deck's */
+  schemeDeckId?: number | null;
   deckName: string;
   sleeve: string | null;
   playmat: string | null;

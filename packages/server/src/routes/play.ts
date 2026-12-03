@@ -119,9 +119,9 @@ export function playRoutes(r: FastifyInstance, ctx: Ctx) {
     '/api/lobbies/:id/seats/:seat/deck',
     auth,
     wrap((req) => {
-      const b = z.object({ deckId: z.number().int().nullable() }).parse(req.body);
+      const b = z.object({ deckId: z.number().int().nullable(), kind: z.enum(['main', 'planar', 'schemes']).default('main') }).parse(req.body);
       const deck = hub.deckRef(b.deckId);
-      hub.lobbyOp(lid(req), (l) => l.setDeck(req.user!, seatNo(req), deck));
+      hub.lobbyOp(lid(req), (l) => l.setDeck(req.user!, seatNo(req), deck, b.kind));
     }),
   );
 

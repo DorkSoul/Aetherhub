@@ -2,7 +2,7 @@ import fs from 'node:fs';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { z } from 'zod';
 import type { CardDef, ExportFormat, Section } from '@aetherhub/shared';
-import { exportDeck, FORMAT_BY_ID, matchQuery, MAX_CARD_TAGS, MAX_DECK_TAGS, MAX_TAG_LEN, parseDeckText, parseSearch, SECTIONS } from '@aetherhub/shared';
+import { DECK_FORMAT_BY_ID, exportDeck, matchQuery, routeSection, MAX_CARD_TAGS, MAX_DECK_TAGS, MAX_TAG_LEN, parseDeckText, parseSearch, SECTIONS } from '@aetherhub/shared';
 import { assetPath, fetchImageUrl, storeImage, type AssetKind } from '../assets';
 import { requireUser } from '../auth';
 import { bad, forbidden, notFound, type Ctx } from '../context';
@@ -232,7 +232,7 @@ export function contentRoutes(r: FastifyInstance, ctx: Ctx) {
 
   r.post('/api/decks', auth, async (req) => {
     const b = z.object({ name: z.string().trim().min(1).max(80).default('New deck'), format: z.string().default('commander'), folderId: z.number().int().nullable().optional() }).parse(req.body ?? {});
-    if (!FORMAT_BY_ID[b.format]) bad('Unknown format');
+    if (!DECK_FORMAT_BY_ID[b.format]) bad('Unknown format');
     const id = ctx.decks.create(req.user!.id, b.name, b.format, b.folderId ?? null);
     return ctx.decks.getDeck(id, req.user!.id);
   });
@@ -251,7 +251,7 @@ export function contentRoutes(r: FastifyInstance, ctx: Ctx) {
         sleeveAsset: z.number().int().nullable().optional(),
       })
       .parse(req.body);
-    if (b.format && !FORMAT_BY_ID[b.format]) bad('Unknown format');
+    if (b.format && !DECK_FORMAT_BY_ID[b.format]) bad('Unknown format');
     ctx.decks.update(id, b);
     return ctx.decks.getDeck(id, req.user!.id);
   });
@@ -426,7 +426,12 @@ export function contentRoutes(r: FastifyInstance, ctx: Ctx) {
       }
     }
     const defs = ctx.decks.resolveDefs(keys);
-    return { format: p.format, lineCount: p.lineCount, matched: matched.map((m) => ({ ...(m as object), resolvedName: defs[(m as { key: string }).key]?.name, resolvedSet: defs[(m as { key: string }).key]?.set })), review };
+    return {
+      format: p.format,
+      lineCount: p.lineCount,
+      matched: (matched as { key: string; section: Section }[]).map((m) => ({ ...m, section: routeSection(defs[m.key], m.section), resolvedName: defs[m.key]?.name, resolvedSet: defs[m.key]?.set })),
+      review,
+    };
   });
 
   r.post('/api/import/commit', auth, async (req) => {
@@ -438,7 +443,7 @@ export function contentRoutes(r: FastifyInstance, ctx: Ctx) {
         cards: z.array(z.object({ key: z.string().max(80), section: SectionZ, qty: z.number().int().min(1).max(999), foil: z.boolean().optional(), tags: TagsZ.optional(), globalTags: TagsZ.optional() })).max(1000),
       })
       .parse(req.body);
-    if (!FORMAT_BY_ID[b.format]) bad('Unknown format');
+    if (!DECK_FORMAT_BY_ID[b.format]) bad('Unknown format');
     let id = b.deckId ?? null;
     if (id != null) {
       if (!ctx.decks.canEdit(id, req.user!)) forbidden();

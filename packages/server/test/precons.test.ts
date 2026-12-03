@@ -8,6 +8,7 @@ const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'aetherhub-precons-'));
 const PRECON = -12345;
 const BURN = -23456;
 const BURN_COLLECTOR = -34567;
+const PLANES = -45678;
 const preconsFile = path.join(dir, 'precons.json');
 fs.writeFileSync(
   preconsFile,
@@ -56,6 +57,20 @@ fs.writeFileSync(
           ['main', 28, 'Mountain', '2ED', '299'],
         ],
       },
+      {
+        id: PLANES,
+        file: 'Planes_TEST',
+        name: 'Planes Test',
+        code: 'OPCA',
+        type: 'Planechase Deck',
+        date: '2016-11-25',
+        format: 'planar',
+        cards: [
+          ['planar', 1, 'Chaotic Aether', 'OPCA', '1'],
+          ['planar', 1, 'Naya', 'OPCA', '55'],
+          ['planar', 1, 'Tazeem', 'OPCA', '78'],
+        ],
+      },
     ],
   }),
 );
@@ -95,11 +110,11 @@ afterAll(async () => {
 describe('preconstructed decks', () => {
   it('are listed only after an admin switches them on, and never among the users’ decks', async () => {
     expect((await req('GET', '/api/precons', undefined, bob)).json).toEqual([]);
-    expect((await req('GET', '/api/admin/precons', undefined, admin)).json).toEqual({ enabled: false, available: 2 });
+    expect((await req('GET', '/api/admin/precons', undefined, admin)).json).toEqual({ enabled: false, available: 3 });
     expect((await req('PUT', '/api/admin/precons', { enabled: true }, bob)).status).toBe(403);
     expect((await req('PUT', '/api/admin/precons', { enabled: true }, admin)).status).toBe(200);
     const list = (await req('GET', '/api/precons', undefined, bob)).json;
-    expect(list).toHaveLength(2);
+    expect(list).toHaveLength(3);
     expect(list[0]).toMatchObject({ id: PRECON, name: 'Angelic Test', format: 'commander', cardCount: 32, colors: ['W'], precon: { type: 'Commander Deck', set: 'TST', missing: ['No Such Card Anywhere'], formats: ['commander'] } });
     expect((await req('GET', '/api/decks', undefined, bob)).json.some((d: { id: number }) => d.id === PRECON)).toBe(false);
   });
@@ -130,8 +145,14 @@ describe('preconstructed decks', () => {
     expect(copy.precon).toBeUndefined();
   });
 
+  it('a planes-only deck is listed as a planar deck with its planes counted', async () => {
+    const planes = (await req('GET', '/api/precons', undefined, bob)).json.find((d: { id: number }) => d.id === PLANES);
+    expect(planes).toMatchObject({ format: 'planar', cardCount: 3, special: { planar: 3 }, precon: { formats: ['planar'] } });
+    expect(ctx.hub.deckRef(PLANES)).toMatchObject({ format: 'planar', sections: ['planar'] });
+  });
+
   it('can be chosen for a game: the lobby finds it and the game gets its cards', () => {
-    expect(ctx.hub.deckRef(PRECON)).toEqual({ id: PRECON, name: 'Angelic Test', owner: 'Pre-constructed' });
+    expect(ctx.hub.deckRef(PRECON)).toEqual({ id: PRECON, name: 'Angelic Test', owner: 'Pre-constructed', format: 'commander', sections: [] });
     const g = ctx.decks.forGame(PRECON)!;
     expect(g.cards.find((c) => c.section === 'commander' && g.defs[c.def].name === 'Gisela, the Broken Blade')).toBeTruthy();
     expect(g.cards.filter((c) => c.section === 'main').reduce((n, c) => n + c.qty, 0)).toBe(31);

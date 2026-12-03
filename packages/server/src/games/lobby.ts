@@ -1,5 +1,5 @@
 import crypto from 'node:crypto';
-import type { AiLevel, EventDeck, GameSettings, LobbyChat, LobbyMember, LobbyPhase, LobbySlot, LobbySummary, LobbyView } from '@aetherhub/shared';
+import type { AiLevel, EventDeck, GameSettings, LobbyChat, LobbyMember, LobbyPhase, LobbySlot, LobbySummary, LobbyView, SeatDecks } from '@aetherhub/shared';
 import { DEFAULT_SETTINGS, formatInfo, rulesMode } from '@aetherhub/shared';
 
 export function cryptoShuffle<T>(arr: T[]): T[] {
@@ -23,6 +23,20 @@ export interface DeckRef {
   id: number;
   name: string;
   owner: string;
+  format: string;
+  /** the special sections the deck has cards in */
+  sections: ('planar' | 'schemes')[];
+}
+
+/** Which deck of a seat is being chosen: the main deck, or a planar or scheme deck next to it. */
+export type SeatDeckKind = 'main' | 'planar' | 'schemes';
+
+/** A seat with no decks chosen. */
+const NO_DECKS: SeatDecks = { deckId: null, deckName: null, deckOwner: null, deckSections: [], planarDeck: null, schemeDeck: null };
+
+/** The decks of a seat, copied. */
+function seatDecks(s: SeatDecks): SeatDecks {
+  return { deckId: s.deckId, deckName: s.deckName, deckOwner: s.deckOwner, deckSections: [...s.deckSections], planarDeck: s.planarDeck, schemeDeck: s.schemeDeck };
 }
 
 const AI_NAMES = ['Ava', 'Bryn', 'Cora', 'Dex', 'Edda', 'Finn', 'Gale', 'Hux'];
@@ -101,7 +115,7 @@ export class Lobby {
       settings: j.settings,
       password: j.password,
       members: j.members.map((m) => ({ ...m, connected: false })),
-      slots: j.slots,
+      slots: j.slots.map((x) => (x.kind === 'open' ? x : { ...NO_DECKS, ...x })),
       chat: j.chat,
       phase: j.phase,
       draftId: j.draftId,
@@ -166,13 +180,13 @@ export class Lobby {
     for (const i of now) this.slots[i] = { kind: 'open' };
     for (const [i, s] of mine) {
       const m = this.member(userId)!;
-      this.slots[i] = { kind: 'human', userId, name: m.name, color: m.color, deckId: s.deckId, deckName: s.deckName, deckOwner: s.deckOwner };
+      this.slots[i] = { kind: 'human', userId, name: m.name, color: m.color, ...seatDecks(s) };
     }
   }
 
   private humanSlot(userId: number): LobbySlot {
     const m = this.member(userId)!;
-    return { kind: 'human', userId, name: m.name, color: m.color, deckId: null, deckName: null, deckOwner: null };
+    return { kind: 'human', userId, name: m.name, color: m.color, ...NO_DECKS };
   }
 
   private slotAt(i: number): LobbySlot {
@@ -237,7 +251,7 @@ export class Lobby {
       const used = new Set(this.slots.flatMap((s) => (s.kind === 'ai' ? [s.name] : [])));
       const name = AI_NAMES.find((n) => !used.has(`AI ${n}`)) ?? String(i + 1);
       this.clearSlot(i);
-      this.slots[i] = { kind: 'ai', name: `AI ${name}`, difficulty: who.ai, deckId: null, deckName: null, deckOwner: null, addedBy: a.id };
+      this.slots[i] = { kind: 'ai', name: `AI ${name}`, difficulty: who.ai, addedBy: a.id, ...NO_DECKS };
       this.system(`${a.username} added ${this.slots[i].kind === 'ai' ? (this.slots[i] as { name: string }).name : 'an AI'} (${who.ai}) to seat ${i + 1}`);
       return;
     }
@@ -277,19 +291,37 @@ export class Lobby {
     cur.difficulty = difficulty;
   }
 
-  /** The deck for seat `i`: your own seat, an AI you added, or (as the host) any seat. */
-  setDeck(a: Actor, i: number, deck: DeckRef | null) {
+  /**
+   * A deck for seat `i`: your own seat, an AI you added, or (as the host) any seat. `kind` 'main' is the deck played;
+   * 'planar' / 'schemes' is a separate deck whose Planar / Schemes section the seat uses, for a main deck without one.
+   * A planar or scheme deck can't be the main deck; a main deck with planes or schemes of its own replaces the
+   * separate planar or scheme deck.
+   */
+  setDeck(a: Actor, i: number, deck: DeckRef | null, kind: SeatDeckKind = 'main') {
     this.requireMember(a);
     const cur = this.slotAt(i);
     if (cur.kind === 'open') throw new LobbyError('Nobody sits there');
     const mine = (cur.kind === 'human' && cur.userId === a.id) || (cur.kind === 'ai' && cur.addedBy === a.id);
     if (!mine && !this.isHost(a)) throw new LobbyError('Only the host can choose decks for other seats');
-    cur.deckId = deck?.id ?? null;
-    cur.deckName = deck?.name ?? null;
-    cur.deckOwner = deck?.owner ?? null;
+    if (kind === 'main') {
+      const special = deck && formatInfo(deck.format).special;
+      if (special) throw new LobbyError(`${deck.name} is a ${special === 'planar' ? 'planar' : 'scheme'} deck: choose it with ${special === 'planar' ? 'Planar deck' : 'Scheme deck'} next to a main deck`);
+      cur.deckId = deck?.id ?? null;
+      cur.deckName = deck?.name ?? null;
+      cur.deckOwner = deck?.owner ?? null;
+      cur.deckSections = deck ? [...deck.sections] : [];
+      if (cur.deckSections.includes('planar')) cur.planarDeck = null;
+      if (cur.deckSections.includes('schemes')) cur.schemeDeck = null;
+    } else {
+      if (deck && !deck.sections.includes(kind)) throw new LobbyError(`${deck.name} has no ${kind === 'planar' ? 'planes' : 'schemes'} in its ${kind === 'planar' ? 'Planar' : 'Schemes'} section`);
+      const ref = deck && { id: deck.id, name: deck.name, owner: deck.owner };
+      if (kind === 'planar') cur.planarDeck = ref;
+      else cur.schemeDeck = ref;
+    }
     if (cur.kind === 'human') {
       this.unready(cur.userId);
-      if (!mine) this.system(`${a.username} chose ${deck?.name ?? 'no deck'} for ${cur.name}`);
+      const what = kind === 'main' ? '' : kind === 'planar' ? ' as the planar deck' : ' as the scheme deck';
+      if (!mine) this.system(`${a.username} chose ${deck?.name ?? 'no deck'}${what} for ${cur.name}`);
     }
   }
 

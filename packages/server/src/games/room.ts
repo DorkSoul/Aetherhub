@@ -76,6 +76,10 @@ export interface SeatPick {
   userId: number;
   name: string;
   deckId: number | null;
+  /** a separate deck whose Planar section replaces the main deck's */
+  planarDeckId?: number | null;
+  /** a separate deck whose Schemes section replaces the main deck's */
+  schemeDeckId?: number | null;
   cards?: { def: string; section: Section; qty: number }[];
   defs?: Record<string, CardDef>;
 }
@@ -91,24 +95,34 @@ export function seatInputs(h: RoomHost, list: SeatPick[]) {
     const deck = s.deckId != null ? h.decks.forGame(s.deckId) : null;
     if (deck) Object.assign(defs, deck.defs);
     if (s.defs) Object.assign(defs, s.defs);
+    let cards = s.cards ?? deck?.cards ?? [];
+    for (const [section, id] of [['planar', s.planarDeckId], ['schemes', s.schemeDeckId]] as const) {
+      const extra = id != null ? h.decks.forGame(id) : null;
+      if (!extra) continue;
+      Object.assign(defs, extra.defs);
+      cards = [...cards.filter((c) => c.section !== section), ...extra.cards.filter((c) => c.section === section)];
+    }
     return {
       userId: s.userId,
       name: s.name,
       color,
       deckId: s.deckId,
+      planarDeckId: s.planarDeckId ?? null,
+      schemeDeckId: s.schemeDeckId ?? null,
       deckName: deck?.name ?? 'No deck',
       sleeve: deck?.sleeve ?? null,
       playmat: prefs.playmat ? 'a/' + prefs.playmat : null,
       autoUntap: prefs.autoUntap,
       autoDraw: prefs.autoDraw,
-      cards: s.cards ?? deck?.cards ?? [],
+      cards,
     };
   });
   return { seats, defs };
 }
 
-export function buildGame(h: RoomHost, settings: GameSettings, seats: SeatInput[], defs: Record<string, CardDef>, starter: number, match: GameState['match'] | undefined, id: string = crypto.randomUUID()): GameState {
-  const state = createGame({ id, settings, seats, defs, rng: cryptoRng, now: Date.now(), starter, match, hostSeat: 0 });
+export function buildGame(h: RoomHost, settings: GameSettings, seats: SeatInput[], defs: Record<string, CardDef>, starter: number, match: GameState['match'] | undefined, id: string, hostUserId: number): GameState {
+  const hostSeat = Math.max(0, seats.findIndex((s) => s.userId === hostUserId));
+  const state = createGame({ id, settings, seats, defs, rng: cryptoRng, now: Date.now(), starter, match, hostSeat });
   h.images.warm(Object.values(state.defs).flatMap((d) => d.img));
   return state;
 }
@@ -708,16 +722,16 @@ export class GameRoom {
       if (sb && !rematch) {
         const x = sb.seats[i];
         const cards = [...x.other, ...[...x.main].map(([def, qty]) => ({ def, qty, section: 'main' as Section })), ...[...x.side].map(([def, qty]) => ({ def, qty, section: 'side' as Section }))];
-        return { userId: p.userId, name: p.name, deckId: p.deckId, cards, defs: x.defs };
+        return { userId: p.userId, name: p.name, deckId: p.deckId, planarDeckId: p.planarDeckId, schemeDeckId: p.schemeDeckId, cards, defs: x.defs };
       }
-      return { userId: p.userId, name: p.name, deckId: p.deckId };
+      return { userId: p.userId, name: p.name, deckId: p.deckId, planarDeckId: p.planarDeckId, schemeDeckId: p.schemeDeckId };
     });
     const inputs = seatInputs(this.h, list);
     const match = rematch ? undefined : { game: old.match.game + 1, wins: old.match.wins.slice(), results: old.match.results.slice() };
     const starter = sb?.starter ?? 0;
     // The next game of the match (or the rematch) keeps the room's id: the hub's room map, the players' URLs and the
     // resume-after-restart lookup all use it. LiveGame.create replaces the finished game's rows under that id.
-    const state = buildGame(this.h, old.settings, inputs.seats, inputs.defs, rematch ? 0 : starter, match, g.id);
+    const state = buildGame(this.h, old.settings, inputs.seats, inputs.defs, rematch ? 0 : starter, match, g.id, g.meta.hostUserId);
     const meta: GameMeta = rematch ? { hostUserId: g.meta.hostUserId, matchStartedAt: Date.now(), matchLog: [], concededTurn: {} } : { ...g.meta, concededTurn: {} };
     this.game = LiveGame.create(this.h.app, state, meta);
     this.sb = null;
