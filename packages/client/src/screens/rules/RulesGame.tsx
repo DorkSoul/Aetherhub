@@ -15,6 +15,7 @@ import { resetTable, useTable } from '../table/store';
 import { TableView } from '../table/TableView';
 import { defOf, isGridPick, PromptPanel } from './RulesPrompts';
 import { describeFrame } from './rulesLog';
+import { showPlanarDie } from '../table/planarDie';
 import { AUTO_SLOT, counterKindOf, tapChoices, frameDelay, gestureOption, isPermanentCard, layoutBoard, logViews, markTightPiles, onlyUntaps, optionsOf, PHASE_INDEX, PILE_DX, PHASE_STEP, type Pile, sides, stepIndex, toGameView, type Placed, type Remembered, type RView } from './rulesView';
 
 // Wire shapes of the rules-game API (packages/server/src/routes/rules.ts).
@@ -649,6 +650,7 @@ export default function RulesGame() {
       for (const e of next.events) {
         // the rules changed or refused something this player asked for (a block that was ignored, a forced attacker ...)
         if (e.t === 'Notice' && e.player === stateRef.current?.seat) useApp.getState().toast(e.text);
+        if (e.t === 'PlanarDieRolled') showPlanarDie(e.face === 'Chaos' ? 'chaos' : e.face === 'Planeswalk' ? 'planeswalk' : 'blank', names()[e.player] ?? `Player ${e.player + 1}`);
       }
       const now = Date.now();
       logLines.current.push(...describeFrame(next.events, next.view, shownRef.current?.view ?? null, { names: names(), ...knownCards.current }).map((text) => ({ id: logSeq.current++, text, at: now })));

@@ -1474,10 +1474,33 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
               );
             }}
             style={{ position: 'absolute', right: 10, top: '50%', transform: 'translateY(-50%)', zIndex: 170, cursor: 'pointer', width: 112, height: 80, overflow: 'hidden', borderRadius: 8, boxShadow: '0 6px 18px rgba(0,0,0,.5)' }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              usePreview.getState().hide(true);
+              openMenuAt(e, () => {
+                const I: MenuItem[] = [];
+                // every plane in play (more than one after Spatial Merging or Interplanar Tunnel)
+                for (const iid of v.table.planes) {
+                  const d = v.cards[iid] && v.defs[v.cards[iid].def];
+                  if (!d) continue;
+                  I.push({ kind: 'head', label: d.name });
+                  I.push({ kind: 'item', label: 'Card details…', hint: 'only you', run: () => useTable.setState({ details: { iid } }) });
+                }
+                if (rules) {
+                  const acts = rules.abilities(v.table.planes[0]);
+                  if (acts.length) I.push({ kind: 'sep' }, ...acts.map((a) => ({ kind: 'item' as const, label: a.label, run: a.run })));
+                } else {
+                  I.push({ kind: 'sep' }, { kind: 'item', label: 'Roll planar die', run: () => send({ type: 'planarRoll' }) }, { kind: 'item', label: 'Planechase…', run: () => useTable.setState({ modal: { kind: 'specials' } }) });
+                }
+                return I;
+              });
+            }}
             onMouseEnter={(e) => usePreview.getState().show(v.defs[v.cards[v.table.planes[0]].def], e.currentTarget)}
             onMouseLeave={() => usePreview.getState().hide()}
           >
-            <CardImage def={v.defs[v.cards[v.table.planes[0]].def]} style={{ width: 80, height: 112, transform: 'rotate(90deg) translate(-16px, -16px)', transformOrigin: '40px 40px' }} />
+            {/* the plane image is upright (80 × 112): centred and turned a quarter, it fills the 112 × 80 box */}
+            <CardImage def={v.defs[v.cards[v.table.planes[0]].def]} style={{ position: 'absolute', left: '50%', top: '50%', width: 80, height: 112, transform: 'translate(-50%, -50%) rotate(90deg)' }} />
           </div>
         )}
 

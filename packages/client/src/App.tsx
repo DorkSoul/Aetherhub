@@ -10,6 +10,7 @@ import { Login } from './screens/Login';
 import { MainMenu } from './screens/MainMenu';
 import { Dialogs } from './ui/dialogs';
 import { ContextMenu, HoverPreview, Toasts } from './ui/ui';
+import { PlanarDieFx } from './screens/table/planarDie';
 
 const Settings = lazy(() => import('./screens/settings/Settings'));
 const DeckList = lazy(() => import('./screens/deck/DeckList'));
@@ -110,6 +111,7 @@ export function App() {
         </Suspense>
         <ContextMenu />
         <HoverPreview />
+        <PlanarDieFx />
         <Dialogs />
         <Toasts />
       </BrowserRouter>

@@ -485,3 +485,40 @@ body::before {
     transition: none !important;
   }
 }
+/* the planar die lands with a bounce, and the whole roll fades out at the end */
+.planar-die.landed {
+  animation: planarLand 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+@keyframes planarLand {
+  from {
+    scale: 1.45;
+  }
+}
+.planar-die-label {
+  animation: planarLabel 0.25s ease-out;
+}
+@keyframes planarLabel {
+  from {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+}
+.planar-die-fx {
+  animation: planarOut 2.9s linear forwards;
+}
+@keyframes planarOut {
+  0%,
+  85% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .planar-die.landed,
+  .planar-die-label,
+  .planar-die-fx {
+    animation: none;
+  }
+}

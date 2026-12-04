@@ -225,6 +225,18 @@ test('Planechase: roll the planar die', async () => {
   await p.getByRole('button', { name: 'Planechase' }).click();
   await p.getByRole('button', { name: 'Roll planar die' }).click();
   await p.keyboard.press('Escape');
+  // the die tumbles and lands on its face for everyone
+  await expect(p.locator('.planar-die-fx')).toBeVisible();
+  await expect(bob.page.locator('.planar-die-fx')).toContainText('rolled the planar die', { timeout: 3000 });
+  await expect(p.locator('.planar-die-fx')).toHaveCount(0, { timeout: 5000 });
+  // the plane in play has a menu with its details (the log panel would cover it)
+  const logBtn = p.getByRole('button', { name: 'Log & chat' });
+  if ((await logBtn.getAttribute('aria-pressed')) === 'true') await logBtn.click();
+  const plane = p.getByTitle(/^Current plane/);
+  await plane.click({ button: 'right' });
+  await p.getByRole('menuitem', { name: /Card details/ }).first().click();
+  await expect(p.getByRole('dialog')).toBeVisible();
+  await p.keyboard.press('Escape');
   await openLog(p);
   await expect(p.getByText(/rolled the planar die/).last()).toBeVisible();
 });

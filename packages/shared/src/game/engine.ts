@@ -1069,11 +1069,14 @@ export function applyIntent(state: GameState, ctx: ApplyCtx, intent: Intent, res
       const face = resolved.value === 4 ? 'chaos' : resolved.value === 5 ? 'planeswalk' : 'blank';
       log(`rolled the planar die${cost ? ` (paid {${cost}})` : ''}: ${face}`);
       notices.push({ to: 'all', kind: 'sound', sound: 'dice' });
+      notices.push({ to: 'all', kind: 'planarDie', face, by: ctx.actorName });
       if (face === 'chaos') {
         const chaos = state.table.planes.map((iid) => chaosText(state.defs[state.cards[iid]?.def])).filter(Boolean);
-        notices.push({ to: 'all', kind: 'toast', text: chaos.length ? `{CHAOS} → ${chaos.join(' · ')}` : 'Planar die → chaos' });
-        if (chaos.length) logs.push({ kind: 'system', text: `Chaos: ${chaos.join(' · ')}` });
-      } else notices.push({ to: 'all', kind: 'toast', text: `Planar die → ${face}` });
+        if (chaos.length) {
+          notices.push({ to: 'all', kind: 'toast', text: `{CHAOS} → ${chaos.join(' · ')}` });
+          logs.push({ kind: 'system', text: `Chaos: ${chaos.join(' · ')}` });
+        }
+      }
       if (face === 'planeswalk') planeswalk(state, logs, notices);
       break;
     }

@@ -210,7 +210,8 @@ export type Notice =
   | { to: number | 'all'; kind: 'cards'; mode: 'look' | 'scry' | 'reveal' | 'search'; seat: number; zone: ZoneName; iids: string[]; title: string }
   | { to: number; kind: 'handRequest'; from: number; id: string }
   | { to: number; kind: 'vancouverScry'; /** cards to scry (Vancouver 1, free mulligan + scry 3) */ n?: number }
-  | { to: number | 'all'; kind: 'yourTurn'; seat: number };
+  | { to: number | 'all'; kind: 'yourTurn'; seat: number }
+  | { to: 'all'; kind: 'planarDie'; face: 'chaos' | 'planeswalk' | 'blank'; by: string };
 
 export interface Rng {
   int(maxExclusive: number): number;

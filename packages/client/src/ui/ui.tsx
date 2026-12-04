@@ -594,12 +594,15 @@ export function HoverPreview() {
   const face = other ? (baseFace ? 0 : 1) : baseFace;
   // A meld result and a flipped card keep the front's orientation.
   const sideways = faceSideways(def, kind === 'dfc' ? face : 0);
-  const W = Math.round(250 * scale);
-  const H = Math.round(350 * scale);
-  const boxW = sideways ? H : W;
-  const boxH = sideways ? W : H;
   const vw = window.innerWidth;
   const vh = window.innerHeight;
+  // planes and phenomena carry a lot of text: twice the set size, as far as the window allows
+  let s = def.layout === 'planar' ? scale * 2 : scale;
+  if (sideways) s = Math.min(s, (vw - 16) / 350, (vh - 100) / 250);
+  const W = Math.round(250 * s);
+  const H = Math.round(350 * s);
+  const boxW = sideways ? H : W;
+  const boxH = sideways ? W : H;
   const x = rect.right + 14 + H < vw ? rect.right + 14 : Math.max(4, rect.left - 14 - boxW);
   const y = Math.max(8, Math.min(rect.top - 40, vh - Math.max(boxH, H) - 90));
   return (

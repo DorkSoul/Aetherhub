@@ -2,6 +2,7 @@ import type { CardDef, CardInst, LogView, Notice } from '@aetherhub/shared';
 import { flashTitle, play } from '../../lib/sound';
 import { useApp } from '../../lib/store';
 import { useMenu } from '../../ui/ui';
+import { showPlanarDie } from './planarDie';
 import { mySeat, useTable } from './store';
 
 function alerts() {
@@ -35,6 +36,9 @@ export function handleNotice(n: Notice, cards: Record<string, CardInst> = {}, de
       break;
     case 'vancouverScry':
       if (me != null) st.send({ type: 'look', seat: me, n: n.n ?? 1, mode: 'scry' });
+      break;
+    case 'planarDie':
+      showPlanarDie(n.face, n.by);
       break;
     case 'yourTurn':
       if (n.seat === me) {
