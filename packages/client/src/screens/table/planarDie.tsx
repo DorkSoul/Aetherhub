@@ -60,7 +60,8 @@ export function PlanarDieFx() {
   const face = landed ? roll.face : TUMBLE[step % TUMBLE.length];
   const hot = landed && roll.face !== 'blank';
   return (
-    <div key={roll.seq} className="planar-die-fx" style={{ position: 'fixed', inset: 0, zIndex: 960, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 14 }}>
+    <div key={roll.seq} className="planar-die-fx" style={{ position: 'fixed', inset: 0, zIndex: 960, pointerEvents: 'none', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
+      <div style={{ position: 'relative', width: 116, height: 116 }}>
       <div
         className={landed ? 'planar-die landed' : 'planar-die'}
         style={{
@@ -79,11 +80,12 @@ export function PlanarDieFx() {
         <Glyph face={face} size={70} />
       </div>
       {landed && (
-        <div className="planar-die-label" style={{ background: 'rgba(15,17,22,.88)', border: '1px solid var(--line4)', borderRadius: 10, padding: '7px 16px', textAlign: 'center' }}>
+        <div className="planar-die-label" style={{ position: 'absolute', top: '100%', left: '50%', transform: 'translateX(-50%)', marginTop: 14, whiteSpace: 'nowrap', background: 'rgba(15,17,22,.88)', border: '1px solid var(--line4)', borderRadius: 10, padding: '7px 16px', textAlign: 'center' }}>
           <div style={{ fontSize: 22, fontWeight: 700, color: hot ? (roll.face === 'chaos' ? '#ffb347' : '#8fc1ff') : 'var(--tx2)' }}>{LABEL[roll.face]}</div>
           <div style={{ fontSize: 12, color: 'var(--mu)' }}>{roll.by} rolled the planar die</div>
         </div>
       )}
+      </div>
     </div>
   );
 }

@@ -257,7 +257,7 @@ impl HeuristicAgent {
                         && *max == 1
                         && matches!(purpose, PickPurpose::Targets { .. } | PickPurpose::Mode | PickPurpose::Cost | PickPurpose::Search | PickPurpose::Sacrifice | PickPurpose::Discard) =>
                 {
-                    let ranked = rank_options(&g, me, &d);
+                    let ranked = search_options(&g, me, &d);
                     let take = ranked.len().min(*branches).min(8);
                     *branches = branches.saturating_sub(take);
                     let mut best: Option<(f32, Vec<Choice>)> = None;
@@ -589,6 +589,19 @@ fn option_score(g: &Game, me: PlayerId, o: &Opt, pol: Polarity) -> f32 {
             }
         },
         Opt::Text { .. } | Opt::Color { .. } => 0.0,
+    }
+}
+
+/// The ranked options a search should try: for a target, the ones on the wrong side (an opponent's creature for an
+/// Aura that helps, your own for removal) are left out whenever there is a target on the right side.
+pub(crate) fn search_options(g: &Game, me: PlayerId, d: &Decision) -> Vec<usize> {
+    let ranked = rank_options(g, me, d);
+    let DecisionKind::Pick { options, purpose: PickPurpose::Targets { polarity, .. }, .. } = &d.kind else { return ranked };
+    let fine: Vec<usize> = ranked.iter().copied().filter(|i| option_score(g, me, &options[*i], *polarity) > -50.0).collect();
+    if fine.is_empty() {
+        ranked
+    } else {
+        fine
     }
 }
 

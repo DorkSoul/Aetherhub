@@ -106,3 +106,63 @@ fn walk(effects: &[Effect], idx: u8, h: &mut i32, f: &mut i32) {
         }
     }
 }
+
+/// Polarity of an Aura's "enchant" target, from what it does to the permanent it enchants: one that shrinks it, stops it
+/// attacking, blocking or untapping, strips its abilities or takes control of it goes on an opponent's permanent; one
+/// that pumps it or grants it abilities goes on your own. An Aura that does neither is treated as friendly.
+pub fn aura_polarity(abilities: &[Ability]) -> Polarity {
+    let mut h = 0;
+    let mut f = 0;
+    for a in abilities {
+        let Ability::Static { effect, .. } = a else { continue };
+        match effect {
+            StaticEffect::EnchantedGets { power, toughness, keywords } => {
+                if negative(power) || negative(toughness) {
+                    h += 1
+                } else if !keywords.is_empty() || !matches!(power, Amount::Fixed { n: 0 }) || !matches!(toughness, Amount::Fixed { n: 0 }) {
+                    f += 1
+                }
+            }
+            StaticEffect::Modify { power, toughness, .. } => {
+                if negative(power) || negative(toughness) {
+                    h += 1
+                } else {
+                    f += 1
+                }
+            }
+            StaticEffect::GrantKeyword { keyword, .. } => {
+                if matches!(keyword, crate::types::Keyword::Defender) {
+                    h += 1
+                } else {
+                    f += 1
+                }
+            }
+            StaticEffect::GrantAbility { .. } => f += 1,
+            StaticEffect::SetBasePT { power, .. } => {
+                if *power <= 1 {
+                    h += 1
+                }
+            }
+            StaticEffect::EnchantedCant { .. }
+            | StaticEffect::CantActivate { .. }
+            | StaticEffect::DoesntUntap { .. }
+            | StaticEffect::LoseKeyword { .. }
+            | StaticEffect::LoseDefenses { .. }
+            | StaticEffect::RemoveAbilities { .. }
+            | StaticEffect::CantAttack { .. }
+            | StaticEffect::CantBlock { .. }
+            | StaticEffect::ControlEnchanted
+            | StaticEffect::ControlEnchantedByMonarch
+            | StaticEffect::Goaded { .. }
+            | StaticEffect::MustAttack { .. }
+            | StaticEffect::CantTransform { .. }
+            | StaticEffect::CantCrew { .. } => h += 2,
+            _ => {}
+        }
+    }
+    if h > f {
+        Polarity::Hostile
+    } else {
+        Polarity::Friendly
+    }
+}

@@ -313,7 +313,10 @@ fn pick_candidates(g: &Game, d: &Decision) -> Option<Vec<Cand>> {
     if options.len() < 2 || *max != 1 || !matches!(purpose, PickPurpose::Targets { .. } | PickPurpose::Mode | PickPurpose::Cost | PickPurpose::Search | PickPurpose::Sacrifice | PickPurpose::Discard) {
         return None;
     }
-    let ranked = rank_options(g, d.player, d);
+    let ranked = crate::heuristic::search_options(g, d.player, d);
+    if ranked.len() == 1 && *min > 0 {
+        return None;
+    }
     let mut out: Vec<Cand> = ranked.iter().take(5).map(|i| (hash_str(&format!("pick {:?}", options[*i])), Choice::Pick { indices: vec![*i] })).collect();
     if *min == 0 {
         out.push((hash_str("pick none"), Choice::Pick { indices: vec![] }));

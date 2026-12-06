@@ -7004,7 +7004,7 @@ self.pending = Some(Decision {
                                 effects.extend(modes[m as usize].effects.iter().cloned());
                             }
                         }
-                        Ability::Attach { .. } => return crate::polarity::Polarity::Friendly,
+                        Ability::Attach { .. } => return crate::polarity::aura_polarity(&d.abilities),
                         _ => {}
                     }
                 }

@@ -157,3 +157,49 @@ fn deadpool_is_kept_while_healthy_and_sacrificed_when_its_drain_gets_dangerous()
     assert!(!deadpool_priority(20), "sacrificed at 20 life");
     assert!(deadpool_priority(6), "kept at 6 life");
 }
+
+/// Where an easy AI puts `aura` (cast with a creature on each side), over several seeds: (on its own, on the opponent's).
+fn aura_targets(aura: &str) -> (u32, u32) {
+    let (mut own, mut theirs) = (0, 0);
+    for seed in 0..12u64 {
+        let mut g = Game::new_blank(db(), 2, 1);
+        for _ in 0..3 {
+            g.add_card("Plains", 0, Zone::Battlefield);
+        }
+        let a = g.add_card(aura, 0, Zone::Hand);
+        let mine = g.add_card("Grizzly Bears", 0, Zone::Battlefield);
+        let other = g.add_card("Serra Angel", 1, Zone::Battlefield);
+        g.start_at(0, Step::Main1);
+        let mut ai = MctsAgent::new(seed, Difficulty::Easy.mcts_config());
+        for _ in 0..40 {
+            let Some(d) = g.next_decision() else { break };
+            let c = match &d.kind {
+                DecisionKind::Priority { actions, .. } if d.player == 0 && g.card(a).zone == Zone::Hand => {
+                    let i = actions.iter().position(|x| matches!(x, Action::Cast { card, .. } if *card == a)).expect("the aura can be cast");
+                    Choice::Priority { action: Some(i) }
+                }
+                DecisionKind::Priority { .. } if g.stack.is_empty() => break,
+                DecisionKind::Priority { .. } => Choice::Priority { action: None },
+                _ if d.player == 0 => ai.decide(&g, &d),
+                _ => Choice::Default,
+            };
+            g.apply(c).unwrap();
+        }
+        match g.card(a).attached_to {
+            Some(t) if t == mine => own += 1,
+            Some(t) if t == other => theirs += 1,
+            _ => {}
+        }
+    }
+    (own, theirs)
+}
+
+#[test]
+fn easy_ai_puts_a_helpful_aura_on_its_own_creature() {
+    assert_eq!(aura_targets("Spirit Mantle"), (12, 0));
+}
+
+#[test]
+fn easy_ai_puts_a_harmful_aura_on_the_opponents_creature() {
+    assert_eq!(aura_targets("Pacifism"), (0, 12));
+}

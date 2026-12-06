@@ -261,17 +261,22 @@ interface RevealShown {
   key: number;
   /** the spell or ability on the stack that revealed them (the top one then), if any: the box stays while it resolves */
   item: number | null;
-  groups: { player: number; cards: R.CardView[]; kept: number[] }[];
+  groups: { player: number; cards: R.CardView[]; kept: number[]; /** a scheme set in motion, shown the same way */ scheme?: boolean }[];
 }
 
 /** The cards of a frame's `Revealed` events, with their faces from the frame's view. */
 function revealsOf(events: R.Event[], view: RView, key: number): RevealShown | null {
   const groups: RevealShown['groups'] = [];
   for (const e of events) {
+    if (e.t === 'SchemeSetInMotion') {
+      const c = view.cards.find((x) => x.id === e.card) ?? (view.revealed ?? []).find((x) => x.id === e.card);
+      if (c?.name) groups.push({ player: e.player, cards: [c], kept: [], scheme: true });
+      continue;
+    }
     if (e.t !== 'Revealed') continue;
     const cards = e.cards.map((id) => (view.revealed ?? []).find((c) => c.id === id) ?? view.cards.find((c) => c.id === id)).filter((c): c is R.CardView => !!c && !!c.name);
     if (!cards.length) continue;
-    const g = groups.find((x) => x.player === e.player);
+    const g = groups.find((x) => x.player === e.player && !x.scheme);
     if (g) {
       g.cards.push(...cards.filter((c) => !g.cards.some((x) => x.id === c.id)));
       g.kept.push(...e.kept);
@@ -297,10 +302,10 @@ function RevealBox({ data, done, names, images, onClose }: { data: RevealShown; 
   return (
     <div className="floatbox" data-reveal-box onPointerEnter={() => setHeld(true)} onPointerLeave={() => setHeld(false)} style={{ position: 'fixed', left: '50%', top: 60, transform: 'translateX(-50%)', zIndex: 880, width: 'max-content', maxWidth: 'min(900px, calc(100vw - 24px))', maxHeight: '62vh', overflowY: 'auto', background: 'var(--surface3)', border: '1px solid var(--line4)', borderRadius: 12, boxShadow: 'var(--shadow)', padding: '10px 12px 12px' }}>
       {data.groups.map((g, i) => (
-        <div key={g.player} style={{ marginTop: i ? 10 : 0 }}>
+        <div key={`${g.player}${g.scheme ? 's' + g.cards[0].id : ''}`} style={{ marginTop: i ? 10 : 0 }}>
           <div className="row" style={{ marginBottom: 8, gap: 8 }}>
             <span className="grow" style={{ fontSize: 13, fontWeight: 600 }}>
-              {names[g.player] ?? 'A player'} reveals {g.cards.length === 1 ? 'a card' : `${g.cards.length} cards`}
+              {g.scheme ? `${names[g.player] ?? 'A player'} sets a scheme in motion` : `${names[g.player] ?? 'A player'} reveals ${g.cards.length === 1 ? 'a card' : `${g.cards.length} cards`}`}
             </span>
             {i === 0 && (
               <button className="mbtn" onClick={onClose} aria-label="Close">
