@@ -1177,12 +1177,16 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
           const isMe = s === me;
           // Cards outside the game sit in a pile under the command zone, for their owner only.
           const showSide = p.zones.sideboard.length > 0 && (isMe || me == null);
-          const chipTop = (showSide ? A.piles.sideboard : A.piles.command).y + A.piles.command.h + 8 - A.y;
+          // an archenemy's scheme deck is one more pile under the others (face-up schemes sit in the command zone)
+          const showSchemes = p.archenemy;
+          const lastPile = showSide ? A.piles.sideboard : A.piles.command;
+          const schemePile = { ...A.piles.command, y: lastPile.y + A.piles.command.h + 5 };
+          const chipTop = (showSchemes ? schemePile : lastPile).y + A.piles.command.h + 8 - A.y;
           // Rules games: sizes are only how your screen draws the table, so every seat has them (the AI's too).
           const sizeBtns = isMe && !rules;
           const setLayout = (patch: { handFrac?: number; cardScale?: number }) => (rules ? rules.layout(s, patch) : send({ type: 'layout', ...patch }));
-          // an archenemy's scheme row: the face-up schemes, and in a rules game the size of the face-down scheme deck
-          const sideRow = p.zones.schemes.length > 0 || (!!rules && p.archenemy);
+          // the sandbox's row of face-up schemes (a rules game keeps them in the command zone)
+          const sideRow = !rules && p.zones.schemes.length > 0;
           const bottomH = 8 + (sizeBtns ? 52 : 0) + (sideRow ? 24 : 0);
           const chipsH = (rules && p.manaPool ? 76 : 0) + chips.length * 25 + (dl ? 26 : 0);
           const infoH = Math.max(A.h, chipTop + chipsH + bottomH + 4);
@@ -1392,6 +1396,21 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                       />
                     );
                   })}
+                  {showSchemes && (
+                    <Pile
+                      r={{ ...schemePile, x: schemePile.x - A.x, y: schemePile.y - A.y }}
+                      touchAction={infoScrolls ? 'pan-y' : 'none'}
+                      label="Schemes"
+                      count={String(p.zones.schemeDeck.length)}
+                      thumb={p.sleeve ? imgUrl(p.sleeve) : null}
+                      back
+                      hot={false}
+                      title={`${p.zones.schemeDeck.length} left in the scheme deck${rules ? '' : ' · click to open'}`}
+                      onDown={() => {}}
+                      onClick={() => !rules && useTable.setState({ modal: { kind: 'specials' } })}
+                      onCtx={(e) => e.preventDefault()}
+                    />
+                  )}
                   {(sideRow || sizeBtns) && (
                     <div className="col" style={{ position: 'absolute', left: 8, bottom: 8, width: 88, gap: 4 }}>
                       {sideRow && (
@@ -1400,10 +1419,10 @@ export function TableView({ onExit, title }: { onExit: () => void; title?: strin
                             className="mbtn grow"
                             style={{ height: 20, fontSize: 10 }}
                             disabled={p.zones.schemes.length === 0}
-                            title={`${p.zones.schemes.length} face-up scheme(s)${rules ? ` · ${p.zones.schemeDeck.length} left in the scheme deck` : ''}`}
+                            title={`${p.zones.schemes.length} face-up scheme(s)`}
                             onClick={() => useTable.setState({ modal: { kind: 'zone', seat: s, zone: 'schemes' } })}
                           >
-                            Schemes {p.zones.schemes.length}{rules ? ` · ${p.zones.schemeDeck.length}` : ''}
+                            Schemes {p.zones.schemes.length}
                           </button>
                         </div>
                       )}

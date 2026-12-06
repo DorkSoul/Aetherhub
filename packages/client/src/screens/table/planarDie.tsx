@@ -74,7 +74,6 @@ export function PlanarDieFx() {
           background: 'linear-gradient(145deg, #3a3f4b, #191c23)',
           border: `2px solid ${hot ? (roll.face === 'chaos' ? '#ffb347' : '#8fc1ff') : '#5a606c'}`,
           boxShadow: hot ? `0 0 38px ${roll.face === 'chaos' ? 'rgba(255,170,60,.55)' : 'rgba(120,180,255,.55)'}, 0 16px 34px rgba(0,0,0,.6)` : '0 16px 34px rgba(0,0,0,.6)',
-          transform: landed ? undefined : `rotate(${step * 67}deg) scale(${0.75 + 0.25 * Math.sin(step)})`,
         }}
       >
         <Glyph face={face} size={70} />

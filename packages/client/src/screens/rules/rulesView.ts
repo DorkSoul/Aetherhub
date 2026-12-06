@@ -411,9 +411,8 @@ export function toGameView(snap: RView, images: Record<string, string>, names: s
     });
     const seat = seats[z === 'battlefield' ? sideOf(c) : c.owner];
     if (!seat) continue;
-    // face-up planes are the table's (the top bar), face-up schemes go in the archenemy's scheme row
+    // face-up planes are the table's (the top bar); an ongoing scheme stays in the command zone
     if (c.zone === 'Command' && PLANAR.test(c.types)) continue;
-    if (c.zone === 'Command' && /\bScheme\b/.test(c.types)) z = 'schemes';
     seat.zones[z].push(iid);
     if (z === 'battlefield') bf.set(sideOf(c), [...(bf.get(sideOf(c)) ?? []), c]);
   }
